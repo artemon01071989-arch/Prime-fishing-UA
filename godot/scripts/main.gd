@@ -742,7 +742,7 @@ func _add_weather_particles() -> void:
 
 func _apply_weather() -> void:
 	if not is_instance_valid(world_environment): return
-	var energy := [1.35, 0.78, 0.52, 0.40][weather_index]
+	var energy: float = [1.35, 0.78, 0.52, 0.40][weather_index]
 	world_environment.ambient_light_energy = [0.72, 0.48, 0.36, 0.28][weather_index]
 	if is_instance_valid(sun_light): sun_light.light_energy = energy
 	if is_instance_valid(water_material):
