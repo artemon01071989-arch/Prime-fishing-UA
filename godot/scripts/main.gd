@@ -658,6 +658,87 @@ func _choose_location(index: int) -> void:
 	_set_status("Локація: %s" % str(item.name))
 	_apply_location_environment()
 
+func _cycle_weather() -> void:
+	weather_index = (weather_index + 1) % weather_names.size()
+	_apply_weather()
+	_set_status("Погода: %s • Пора року: %s" % [weather_names[weather_index], season_names[season_index]])
+
+func _apply_weather() -> void:
+	if not is_instance_valid(world_environment): return
+	var energy := [1.35, 0.78, 0.52, 0.40][weather_index]
+	world_environment.ambient_light_energy = [0.72, 0.48, 0.36, 0.28][weather_index]
+	if is_instance_valid(sun_light): sun_light.light_energy = energy
+	if is_instance_valid(water_material):
+		water_material.set_shader_parameter("wave_scale", [0.07, 0.10, 0.18, 0.05][weather_index])
+
+func _apply_season() -> void:
+	var foliage := [Color("#477a48"), Color("#28613b"), Color("#a66c35"), Color("#9ca9a8")]
+	var reeds := [Color("#81934c"), Color("#687b36"), Color("#9a7138"), Color("#aab5ad")]
+	for material in tree_leaf_materials: material.albedo_color = foliage[season_index]
+	for material in reed_materials: material.albedo_color = reeds[season_index]
+	if is_instance_valid(water_material):
+		var shallow := [Color("#24606a"), Color("#1d6875"), Color("#435e59"), Color("#536d77")]
+		water_material.set_shader_parameter("shallow_color", shallow[season_index])
+
+func _apply_location_environment() -> void:
+	_apply_season()
+	_set_status("Ви на водоймі: %s" % str(LOCATIONS[current_location].get("name", "")))
+
+func _add_fish_actor() -> void:
+	fish_actor = Node3D.new()
+	fish_actor.name = "Анімована 3D риба"
+	fish_actor.position = Vector3(0.0, 0.22, -2.2)
+	fish_actor.visible = false
+	add_child(fish_actor)
+	fish_body = MeshInstance3D.new()
+	var body_mesh := SphereMesh.new()
+	body_mesh.radius = 0.42
+	body_mesh.height = 0.58
+	fish_body.mesh = body_mesh
+	fish_body.scale = Vector3(1.55, 0.72, 0.62)
+	fish_actor.add_child(fish_body)
+	fish_tail = MeshInstance3D.new()
+	var tail_mesh := SphereMesh.new()
+	tail_mesh.radius = 0.22
+	tail_mesh.height = 0.42
+	fish_tail.mesh = tail_mesh
+	fish_tail.position = Vector3(-0.68, 0.0, 0.0)
+	fish_tail.scale = Vector3(0.55, 1.0, 0.16)
+	fish_actor.add_child(fish_tail)
+	var dorsal := MeshInstance3D.new()
+	var fin_mesh := PrismMesh.new()
+	fin_mesh.size = Vector3(0.34, 0.22, 0.06)
+	dorsal.mesh = fin_mesh
+	dorsal.position = Vector3(-0.05, 0.28, 0.0)
+	fish_actor.add_child(dorsal)
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.045
+		eye.mesh = eye_mesh
+		eye.position = Vector3(0.43, 0.06, side * 0.16)
+		var eye_mat := StandardMaterial3D.new()
+		eye_mat.albedo_color = Color("#090b0d")
+		eye.material_override = eye_mat
+		fish_actor.add_child(eye)
+
+func _configure_fish_actor() -> void:
+	if not is_instance_valid(fish_body): return
+	var colors := {"Щука": Color("#70805a"), "Окунь": Color("#a5a05a"), "Судак": Color("#8b967b"), "Сом": Color("#756e60"), "Короп": Color("#a58b58"), "Карась": Color("#b48a5d"), "Лящ": Color("#a49a75"), "Плітка": Color("#9da9a0"), "Лин": Color("#667c4f")}
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = colors.get(current_fish_name, Color("#83927a"))
+	body_mat.metallic = 0.08
+	body_mat.roughness = 0.32
+	fish_body.material_override = body_mat
+	fish_tail.material_override = body_mat.duplicate()
+	fish_actor.scale = Vector3.ONE * clampf(fish_length_cm / 40.0, 0.55, 2.1)
+
+func _reel_drag_limit() -> float:
+	var reel_name := str(equipped_gear.get("reel", ""))
+	if reel_name.contains("4000") or reel_name.contains("5000"): return 0.78
+	if reel_name.contains("2500") or reel_name.contains("3000"): return 0.62
+	return 0.42
+
 func _open_location_map(latitude: float, longitude: float) -> void:
 	var url := "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f" % [latitude, longitude]
 	OS.shell_open(url)
