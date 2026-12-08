@@ -199,6 +199,9 @@
   <script>
     // Дані локацій України
     const LOCATIONS = [
+      { id: 'horyn', name: 'Річка Горинь (Рівненщина)', x: 165, y: 112, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#bae6fd', desc: 'Стартова водойма PRIME FISHING UA. Поліські плеса, перекати й заплави Рівненщини.', fish: ['karas', 'korop', 'okun', 'shchuka', 'lyashch', 'som'] },
+      { id: 'nobel', name: 'Озеро Нобель (Рівненщина)', x: 135, y: 78, waterColor: '#0ea5e9', skyTop: '#0284c7', skyBot: '#e0f2fe', desc: 'Поліське озеро з тихими затоками та різноманітною рибою.', fish: ['karas', 'korop', 'lyn', 'lyashch', 'shchuka', 'okun'] },
+      { id: 'bile', name: 'Озеро Біле (Рівненщина)', x: 150, y: 95, waterColor: '#0e7490', skyTop: '#0369a1', skyBot: '#dbeafe', desc: 'Лісове озеро Рівненського Полісся. Ловля з берега серед соснового лісу.', fish: ['karas', 'lyn', 'okun', 'shchuka', 'lyashch'] },
       { id: 'dnipro', name: 'Річка Дніпро (Київське вдсх.)', x: 315, y: 112, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#bae6fd', desc: 'Головна водна артерія України. Водяться судак, лящ, сом, щука та плітка.', fish: ['pliтка', 'lyashch', 'okun', 'shchuka', 'sudak', 'som'] },
       { id: 'svityaz', name: 'Озеро Світязь (Волинь)', x: 92, y: 88, waterColor: '#0ea5e9', skyTop: '#0284c7', skyBot: '#e0f2fe', desc: 'Найглибше озеро України з кришталевою водою. Славиться вугром, лящем та лином.', fish: ['lyn', 'okun', 'lyashch', 'vugor', 'shchuka'] },
       { id: 'dnister', name: 'Дністровський каньйон', x: 145, y: 195, waterColor: '#0d9488', skyTop: '#1d4ed8', skyBot: '#fde68a', desc: 'Мальовничі скелясті береги. Тут ловляться головень, марена, судак та жерех.', fish: ['goloven', 'sudak', 'lyashch', 'som'] },
@@ -242,7 +245,7 @@
     // Стан гравця
     let state = JSON.parse(localStorage.getItem('ua_fish_3d_save') || 'null') || {
       money: 250,
-      locId: 'dnipro',
+      locId: 'horyn',
       rodId: 'rod_bamboo',
       baitId: 'worm',
       owned: ['rod_bamboo', 'worm'],
@@ -335,7 +338,7 @@
         const pool = matched.length ? matched : candidates;
         const chosen = pool[Math.floor(Math.random() * pool.length)];
         const weight = +(chosen.minW + Math.random() * (chosen.maxW - chosen.minW)).toFixed(2);
-        currentFish = { ...chosen, weight, price: Math.round(weight * chosen.priceKg) };
+        const length = Math.min(220, Math.round(15 + Math.sqrt(weight) * 18 + Math.random() * 12));\n        currentFish = { ...chosen, weight, length, price: Math.round(weight * chosen.priceKg) };
 
         phase = 'reeling';
         tension = 0.35;
@@ -364,10 +367,10 @@
           tensBox.style.display = 'none';
           btn.textContent = '🎣 ЗАКИНУТИ';
           banner.textContent = `🏆 Впіймано: ${currentFish.name} (${currentFish.weight} кг)!`;
-          state.keepnet.push({ name: currentFish.name, weight: currentFish.weight, price: currentFish.price, loc: LOCATIONS.find(l => l.id === state.locId).name });
+          state.keepnet.push({ name: currentFish.name, weight: currentFish.weight, length: currentFish.length, price: currentFish.price, loc: LOCATIONS.find(l => l.id === state.locId).name });
           saveState();
           document.getElementById('catch-name').textContent = currentFish.name;
-          document.getElementById('catch-details').textContent = `Вага: ${currentFish.weight} кг • Вартість: ${currentFish.price} грн`;
+          document.getElementById('catch-details').textContent = `Вага: ${currentFish.weight} кг • Довжина: ${currentFish.length} см • Вартість: ${currentFish.price} грн`;
           document.getElementById('catch-popup').style.display = 'block';
           playTone(587, 'sine', 0.15);
           setTimeout(() => playTone(880, 'sine', 0.3), 140);
@@ -585,7 +588,7 @@
         grid.innerHTML += `
           <div class="card">
             <h3>🐟 ${f.name}</h3>
-            <p>Вага: <b>${f.weight} кг</b> • Ціна: <b>${f.price} грн</b></p>
+            <p>Вага: <b>${f.weight} кг</b> • Довжина: <b>${f.length || '—'} см</b> • Ціна: <b>${f.price} грн</b></p>
             <p>Водойма: ${f.loc}</p>
           </div>`;
       });
