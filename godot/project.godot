@@ -23,6 +23,3 @@ environment/defaults/default_clear_color=Color(0.035, 0.09, 0.12, 1)
 
 [physics]
 3d/default_gravity=9.8
-
-[application]
-run/main_scene="res://scenes/main.tscn"
