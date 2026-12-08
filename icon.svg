@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="256" fill="#0057B7"/>
+  <rect y="256" width="512" height="256" fill="#FFD700"/>
+  <circle cx="256" cy="256" r="140" fill="#0a192f" stroke="#FFD700" stroke-width="12"/>
+  <text x="256" y="295" font-size="140" text-anchor="middle" fill="#FFD700">🔱</text>
+</svg>
