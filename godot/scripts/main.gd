@@ -747,6 +747,10 @@ func _apply_weather() -> void:
 	if is_instance_valid(sun_light): sun_light.light_energy = energy
 	if is_instance_valid(water_material):
 		water_material.set_shader_parameter("wave_scale", [0.07, 0.10, 0.18, 0.05][weather_index])
+	if is_instance_valid(rain_particles):
+		rain_particles.emitting = weather_index == 2
+	world_environment.fog_enabled = weather_index == 3
+	world_environment.fog_density = 0.018 if weather_index == 3 else 0.002
 
 func _apply_season() -> void:
 	var foliage := [Color("#477a48"), Color("#28613b"), Color("#a66c35"), Color("#9ca9a8")]
