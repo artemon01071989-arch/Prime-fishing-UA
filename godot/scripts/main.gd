@@ -225,15 +225,26 @@ uniform vec4 deep_color : source_color = vec4(0.015, 0.16, 0.22, 1.0);
 uniform vec4 shallow_color : source_color = vec4(0.12, 0.38, 0.42, 1.0);
 uniform float wave_scale = 0.09;
 uniform float wave_speed = 0.45;
+varying vec3 world_pos;
+void vertex() {
+	vec3 p = VERTEX;
+	float w1 = sin(p.x * 0.22 + TIME * wave_speed) * 0.055;
+	float w2 = cos(p.z * 0.34 - TIME * wave_speed * 0.72) * 0.035;
+	float w3 = sin((p.x + p.z) * 0.48 + TIME * 0.7) * 0.018;
+	VERTEX.y += (w1 + w2 + w3) * (wave_scale / 0.09);
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 void fragment() {
 	float a = sin(UV.x * 95.0 + TIME * wave_speed) * cos(UV.y * 70.0 - TIME * 0.31);
 	float b = sin(UV.x * 170.0 - TIME * 0.24 + UV.y * 40.0);
 	float ripple = (a + b * 0.35) * wave_scale;
-	ALBEDO = mix(deep_color.rgb, shallow_color.rgb, clamp(UV.y * 0.45 + ripple + 0.25, 0.0, 1.0));
-	METALLIC = 0.18;
-	ROUGHNESS = 0.19;
-	SPECULAR = 0.85;
-	NORMAL = normalize(vec3(dFdx(ripple), 0.12, dFdy(ripple)));
+	float shore_factor = clamp(UV.y * 0.45 + ripple + 0.25, 0.0, 1.0);
+	ALBEDO = mix(deep_color.rgb, shallow_color.rgb, shore_factor);
+	METALLIC = 0.28;
+	ROUGHNESS = 0.12 + abs(ripple) * 0.15;
+	SPECULAR = 0.92;
+	float glint = pow(max(0.0, sin(world_pos.x * 1.8 + TIME * 0.7) * cos(world_pos.z * 2.4 - TIME)), 18.0);
+	EMISSION = vec3(0.10, 0.16, 0.17) * glint * 0.16;
 }
 """
 	var mat := ShaderMaterial.new()
