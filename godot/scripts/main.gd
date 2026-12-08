@@ -410,12 +410,14 @@ func _load_profile() -> void:
 	if parsed is Dictionary:
 		player_level = max(1, int(parsed.get("player_level", 1)))
 		catch_count = max(0, int(parsed.get("catch_count", 0)))
+		player_xp = max(0, int(parsed.get("player_xp", 0)))
 		current_location = clampi(int(parsed.get("current_location", 0)), 0, LOCATIONS.size() - 1)
 
 func _save_profile() -> void:
 	var data := {
 		"player_level": player_level,
 		"catch_count": catch_count,
+		"player_xp": player_xp,
 		"current_location": current_location
 	}
 	var file := FileAccess.open("user://profile.json", FileAccess.WRITE)
