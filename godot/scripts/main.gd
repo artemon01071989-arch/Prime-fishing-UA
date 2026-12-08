@@ -1,0 +1,341 @@
+extends Node3D
+
+const GOLD := Color("#e9b949")
+const DARK := Color("#08151b")
+const PANEL := Color("#10252d")
+const LOCATIONS := [
+	{"name":"Річка Горинь","region":"Рівненська область","water":"Річка","fish":"Щука, окунь, судак, лящ, плітка"},
+	{"name":"Озеро Нобель","region":"Рівненська область","water":"Озеро","fish":"Щука, окунь, лин, карась"},
+	{"name":"Озеро Біле","region":"Рівненська область","water":"Озеро","fish":"Окунь, щука, карась, короп"},
+	{"name":"Дніпро — Київське водосховище","region":"Київська область","water":"Водосховище","fish":"Судак, щука, лящ, сом"},
+	{"name":"Озеро Світязь","region":"Волинська область","water":"Озеро","fish":"Окунь, щука, лящ, плітка"}
+]
+const GEAR := {
+	"Вудки": ["Поплавкова махова","Болонська телескопічна","Фідерне вудилище","Коропове вудилище"],
+	"Спінінги": ["Ультралайт 1–7 г","Лайт 3–15 г","Медіум 7–28 г","Хеві 20–60 г","Джиговий спінінг"],
+	"Снасті": ["Безінерційна котушка","Плетений шнур","Моно волосінь","Гачки та повідці","Годівниці й грузила","Воблери та блешні","Силіконові приманки","Поплавки"],
+	"Прикормки": ["Універсальна суміш","Коропова прикормка","Фідерна суміш","Пелетс","Бойли","Ароматизатор","Кукурудза","Опариш і черв'як"]
+}
+
+var camera: Camera3D
+var status_label: Label
+var cast_button: Button
+var inventory_panel: PanelContainer
+var current_location := 0
+var cast_phase := 0
+var inventory_open := false
+var selected_category := "Вудки"
+var catch_count := 0
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	rng.randomize()
+	_build_world()
+	_build_hud()
+	_set_status("Оберіть водойму та закидайте вудку")
+
+func _build_world() -> void:
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 2.0, 7.5)
+	camera.rotation_degrees = Vector3(-7, 0, 0)
+	camera.current = true
+	add_child(camera)
+
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("#17618a")
+	sky_mat.sky_horizon_color = Color("#e5a96b")
+	sky_mat.ground_bottom_color = Color("#142b2a")
+	sky_mat.ground_horizon_color = Color("#7e856f")
+	sky.sky_material = sky_mat
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#b9cbd0")
+	environment.ambient_light_energy = 0.65
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = environment
+	add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-38, -25, 0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	add_child(sun)
+
+	_add_box("Дальній берег", Vector3(0, -0.25, -15), Vector3(80, 1.0, 5), Color("#334b37"))
+	_add_box("Ближній берег", Vector3(0, -0.35, 9), Vector3(80, 1.0, 7), Color("#4b4932"))
+	_add_water()
+	_add_reeds_and_trees()
+	_add_rod()
+
+func _add_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.position = pos
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.92
+	mesh.material = mat
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	body.add_child(instance)
+	add_child(body)
+
+func _add_water() -> void:
+	var water := MeshInstance3D.new()
+	water.name = "Реалістична вода — базовий матеріал"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(100, 38)
+	water.mesh = plane
+	water.position = Vector3(0, 0.05, -3)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_opaque;
+uniform vec4 deep_color : source_color = vec4(0.015, 0.16, 0.22, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.12, 0.38, 0.42, 1.0);
+uniform float wave_scale = 0.09;
+uniform float wave_speed = 0.45;
+void fragment() {
+	float a = sin(UV.x * 95.0 + TIME * wave_speed) * cos(UV.y * 70.0 - TIME * 0.31);
+	float b = sin(UV.x * 170.0 - TIME * 0.24 + UV.y * 40.0);
+	float ripple = (a + b * 0.35) * wave_scale;
+	ALBEDO = mix(deep_color.rgb, shallow_color.rgb, clamp(UV.y * 0.45 + ripple + 0.25, 0.0, 1.0));
+	METALLIC = 0.18;
+	ROUGHNESS = 0.19;
+	SPECULAR = 0.85;
+	NORMAL = normalize(vec3(dFdx(ripple), 0.12, dFdy(ripple)));
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	plane.material = mat
+	water.material_override = mat
+	add_child(water)
+
+func _add_reeds_and_trees() -> void:
+	for i in range(42):
+		var x := rng.randf_range(-32.0, 32.0)
+		var z := rng.randf_range(-14.0, -11.5)
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.08
+		trunk.bottom_radius = 0.16
+		trunk.height = rng.randf_range(2.5, 4.5)
+		var tree := MeshInstance3D.new()
+		tree.mesh = trunk
+		tree.position = Vector3(x, trunk.height * 0.5 - 0.1, z)
+		var bark := StandardMaterial3D.new()
+		bark.albedo_color = Color("#554332")
+		tree.material_override = bark
+		add_child(tree)
+		var crown := MeshInstance3D.new()
+		var foliage := SphereMesh.new()
+		foliage.radius = rng.randf_range(0.8, 1.35)
+		foliage.height = foliage.radius * 2.0
+		crown.mesh = foliage
+		crown.position = tree.position + Vector3(0, trunk.height * 0.55, 0)
+		var leaves := StandardMaterial3D.new()
+		leaves.albedo_color = Color("#244c36")
+		leaves.roughness = 1.0
+		crown.material_override = leaves
+		add_child(crown)
+	for i in range(65):
+		var reed := MeshInstance3D.new()
+		var blade := CylinderMesh.new()
+		blade.top_radius = 0.012
+		blade.bottom_radius = 0.025
+		blade.height = rng.randf_range(0.7, 1.5)
+		reed.mesh = blade
+		reed.position = Vector3(rng.randf_range(-30.0, 30.0), blade.height * 0.5, rng.randf_range(0.1, 2.8))
+		var green := StandardMaterial3D.new()
+		green.albedo_color = Color("#66733c")
+		reed.material_override = green
+		add_child(reed)
+
+func _add_rod() -> void:
+	var rod := MeshInstance3D.new()
+	rod.name = "Спінінг від першої особи"
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.018
+	cylinder.bottom_radius = 0.045
+	cylinder.height = 3.2
+	rod.mesh = cylinder
+	rod.position = Vector3(0.72, -0.78, -1.25)
+	rod.rotation_degrees = Vector3(12, 0, -24)
+	var carbon := StandardMaterial3D.new()
+	carbon.albedo_color = Color("#171c20")
+	carbon.metallic = 0.45
+	carbon.roughness = 0.28
+	rod.material_override = carbon
+	camera.add_child(rod)
+	var reel := MeshInstance3D.new()
+	var reel_mesh := CylinderMesh.new()
+	reel_mesh.top_radius = 0.18
+	reel_mesh.bottom_radius = 0.18
+	reel_mesh.height = 0.12
+	reel.mesh = reel_mesh
+	reel.position = Vector3(0.58, -0.68, -1.0)
+	reel.rotation_degrees = Vector3(90, 0, 0)
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = GOLD
+	gold.metallic = 0.8
+	reel.material_override = gold
+	camera.add_child(reel)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "Інтерфейс"
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(root)
+
+	var top := PanelContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_bottom = 72
+	top.add_theme_stylebox_override("panel", _panel_style())
+	root.add_child(top)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	top.add_child(top_row)
+	var brand := Label.new()
+	brand.text = "🇺🇦 PRIME FISHING UA"
+	brand.add_theme_color_override("font_color", GOLD)
+	brand.add_theme_font_size_override("font_size", 22)
+	top_row.add_child(brand)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(spacer)
+	status_label = Label.new()
+	status_label.text = "Риболовля"
+	status_label.add_theme_color_override("font_color", Color.WHITE)
+	top_row.add_child(status_label)
+
+	var bottom := PanelContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -92
+	bottom.add_theme_stylebox_override("panel", _panel_style())
+	root.add_child(bottom)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	bottom.add_child(row)
+	_add_button(row, "🎣 ЗАКИНУТИ", _on_cast)
+	_add_button(row, "🎒 ІНВЕНТАР", _toggle_inventory)
+	_add_button(row, "🗺 ЛОКАЦІЇ", _show_locations)
+	_add_button(row, "📖 САДОК", _show_catch_log)
+
+func _panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.07, 0.09, 0.88)
+	style.border_color = GOLD
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
+func _add_button(parent: HBoxContainer, label_text: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.custom_minimum_size = Vector2(150, 52)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	button.add_theme_color_override("font_hover_color", GOLD)
+	button.add_theme_stylebox_override("normal", _button_style())
+	button.add_theme_stylebox_override("hover", _button_style(true))
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+func _button_style(hover := false) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#34452f") if hover else PANEL
+	style.border_color = GOLD
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	return style
+
+func _set_status(message: String) -> void:
+	if is_instance_valid(status_label):
+		status_label.text = message
+
+func _on_cast() -> void:
+	cast_phase += 1
+	if cast_phase % 2 == 1:
+		_set_status("Закид виконано • очікуємо клювання")
+		if is_instance_valid(camera):
+			var tween := create_tween()
+			tween.tween_property(camera, "rotation_degrees:x", -13.0, 0.18)
+			tween.tween_property(camera, "rotation_degrees:x", -7.0, 0.35)
+	else:
+		var species := ["Окунь","Плітка","Карась","Лящ","Щука"]
+		var fish := species[rng.randi_range(0, species.size() - 1)]
+		var weight := snappedf(rng.randf_range(0.25, 7.8), 0.01)
+		catch_count += 1
+		_set_status("Є клювання! %s • %.2f кг • уловів: %d" % [fish, weight, catch_count])
+
+func _toggle_inventory() -> void:
+	if is_instance_valid(inventory_panel):
+		inventory_panel.queue_free()
+		inventory_panel = null
+		return
+	inventory_panel = PanelContainer.new()
+	inventory_panel.set_anchors_preset(Control.PRESET_CENTER)
+	inventory_panel.position = Vector2(-230, -190)
+	inventory_panel.custom_minimum_size = Vector2(460, 380)
+	inventory_panel.add_theme_stylebox_override("panel", _panel_style())
+	get_node("Інтерфейс").add_child(inventory_panel)
+	var column := VBoxContainer.new()
+	inventory_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "МАГАЗИН СПОРЯДЖЕННЯ"
+	heading.add_theme_color_override("font_color", GOLD)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var categories := HBoxContainer.new()
+	column.add_child(categories)
+	for category in GEAR.keys():
+		var b := Button.new()
+		b.text = category
+		b.pressed.connect(_select_category.bind(category))
+		categories.add_child(b)
+	var list := ItemList.new()
+	list.name = "GearList"
+	list.custom_minimum_size = Vector2(420, 240)
+	for item in GEAR[selected_category]:
+		list.add_item(item)
+	column.add_child(list)
+	var close := Button.new()
+	close.text = "Закрити"
+	close.pressed.connect(_toggle_inventory)
+	column.add_child(close)
+
+func _select_category(category: String) -> void:
+	selected_category = category
+	if is_instance_valid(inventory_panel):
+		inventory_panel.queue_free()
+		inventory_panel = null
+	_toggle_inventory()
+
+func _show_locations() -> void:
+	var names := PackedStringArray()
+	for item in LOCATIONS:
+		names.append("%s — %s" % [item.name, item.region])
+	var popup := AcceptDialog.new()
+	popup.title = "ВОДОЙМИ УКРАЇНИ"
+	popup.dialog_text = "\n".join(names) + "\n\nЦе стартовий список локацій. Геоприв'язана карта буде додана наступним етапом."
+	add_child(popup)
+	popup.popup_centered()
+
+func _show_catch_log() -> void:
+	var popup := AcceptDialog.new()
+	popup.title = "МІЙ САДОК"
+	popup.dialog_text = "Виловлено риби: %d\nЗаписи улову та рекорди збережемо в локальному профілі." % catch_count
+	add_child(popup)
+	popup.popup_centered()
