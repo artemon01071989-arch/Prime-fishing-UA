@@ -695,7 +695,7 @@ func _show_catch_log() -> void:
 	popup.title = "МІЙ САДОК"
 	var lines := ["Виловлено риби: %d" % catch_count, "Монети: %d" % coins, ""]
 	for record in catch_records:
-		lines.append("%s • %.2f кг" % [str(record.get("fish", "Риба")), float(record.get("weight", 0.0))])
+		lines.append("%s • %.2f кг • %.0f см" % [str(record.get("fish", "Риба")), float(record.get("weight", 0.0)), float(record.get("length_cm", 0.0))])
 		lines.append("  %s • %s" % [str(record.get("location", "")), str(record.get("date", ""))])
 	popup.dialog_text = "\n".join(lines)
 	add_child(popup)
