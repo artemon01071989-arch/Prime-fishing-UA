@@ -70,6 +70,7 @@ var fish_stamina := 1.0
 var reel_heat := 0.0
 var tree_leaf_materials: Array[StandardMaterial3D] = []
 var reed_materials: Array[StandardMaterial3D] = []
+var rain_particles: CPUParticles3D
 
 func _ready() -> void:
 	rng.randomize()
@@ -128,6 +129,7 @@ func _build_world() -> void:
 	_add_reeds_and_trees()
 	_add_rod()
 	_add_fish_actor()
+	_add_weather_particles()
 	_apply_weather()
 	_apply_season()
 
@@ -713,6 +715,30 @@ func _cycle_weather() -> void:
 	weather_index = (weather_index + 1) % weather_names.size()
 	_apply_weather()
 	_set_status("Погода: %s • Пора року: %s" % [weather_names[weather_index], season_names[season_index]])
+
+func _add_weather_particles() -> void:
+	rain_particles = CPUParticles3D.new()
+	rain_particles.name = "Дощ"
+	rain_particles.amount = 420
+	rain_particles.lifetime = 1.35
+	rain_particles.emitting = false
+	rain_particles.position = Vector3(0, 10, -2)
+	rain_particles.direction = Vector3(0, -1, 0)
+	rain_particles.spread = 5.0
+	rain_particles.gravity = Vector3(0, -22, 0)
+	rain_particles.initial_velocity_min = 16.0
+	rain_particles.initial_velocity_max = 23.0
+	rain_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_particles.emission_box_extents = Vector3(28, 8, 22)
+	var rain_mesh := QuadMesh.new()
+	rain_mesh.size = Vector2(0.018, 0.32)
+	var rain_mat := StandardMaterial3D.new()
+	rain_mat.albedo_color = Color(0.58, 0.76, 0.88, 0.55)
+	rain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_mesh.material = rain_mat
+	rain_particles.mesh = rain_mesh
+	add_child(rain_particles)
 
 func _apply_weather() -> void:
 	if not is_instance_valid(world_environment): return
