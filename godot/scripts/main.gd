@@ -27,12 +27,15 @@ var inventory_open := false
 var selected_category := "Вудки"
 var catch_count := 0
 var player_level := 1
+var player_xp := 0
+var fish_species: Array = []
 var rng := RandomNumberGenerator.new()
 var gear_catalog: Dictionary = {}
 
 func _ready() -> void:
 	rng.randomize()
 	_load_gear_catalog()
+	_load_fish_species()
 	_load_profile()
 	_build_world()
 	_build_hud()
@@ -278,13 +281,19 @@ func _on_cast() -> void:
 			tween.tween_property(camera, "rotation_degrees:x", -13.0, 0.18)
 			tween.tween_property(camera, "rotation_degrees:x", -7.0, 0.35)
 	else:
-		var species := ["Окунь","Плітка","Карась","Лящ","Щука"]
-		var fish := species[rng.randi_range(0, species.size() - 1)]
-		var weight := snappedf(rng.randf_range(0.25, 7.8), 0.01)
+		var fish_name := "Окунь"
+		var min_weight := 0.05
+		var max_weight := 2.2
+		if not fish_species.is_empty():
+			var species: Dictionary = fish_species[rng.randi_range(0, fish_species.size() - 1)]
+			fish_name = str(species.get("name", fish_name))
+			min_weight = float(species.get("min_weight_kg", min_weight))
+			max_weight = float(species.get("max_weight_kg", max_weight))
+		var weight := snappedf(rng.randf_range(min_weight, max_weight), 0.01)
 		catch_count += 1
 		var gained_xp := 25 + int(weight * 5.0)
 		_add_xp(gained_xp)
-		_set_status("Є клювання! %s • %.2f кг • уловів: %d • рівень %d" % [fish, weight, catch_count, player_level])
+		_set_status("Є клювання! %s • %.2f кг • уловів: %d • рівень %d" % [fish_name, weight, catch_count, player_level])
 		_save_profile()
 
 func _toggle_inventory() -> void:
@@ -324,6 +333,14 @@ func _toggle_inventory() -> void:
 	close.text = "Закрити"
 	close.pressed.connect(_toggle_inventory)
 	column.add_child(close)
+
+func _load_fish_species() -> void:
+	var path := "res://data/fish_species.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		fish_species = parsed.get("species", [])
 
 func _load_gear_catalog() -> void:
 	var path := "res://data/gear_catalog.json"
@@ -423,8 +440,6 @@ func _save_profile() -> void:
 	var file := FileAccess.open("user://profile.json", FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data, "\t"))
-
-var player_xp := 0
 
 func _add_xp(amount: int) -> void:
 	player_xp += amount
