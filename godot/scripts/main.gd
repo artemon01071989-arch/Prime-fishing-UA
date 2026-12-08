@@ -71,6 +71,7 @@ var fish_body: MeshInstance3D
 var rod_mesh_instance: MeshInstance3D
 var fish_stamina := 1.0
 var reel_heat := 0.0
+var rod_flex := 0.0
 var tree_leaf_materials: Array[StandardMaterial3D] = []
 var reed_materials: Array[StandardMaterial3D] = []
 var rain_particles: CPUParticles3D
