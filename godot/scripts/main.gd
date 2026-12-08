@@ -128,31 +128,87 @@ func _build_world() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 
-	_add_box("Дальній берег", Vector3(0, -0.25, -15), Vector3(80, 1.0, 5), Color("#334b37"))
-	_add_box("Ближній берег", Vector3(0, -0.35, 9), Vector3(80, 1.0, 7), Color("#4b4932"))
+	_add_terrain_bank(-1)
+	_add_terrain_bank(1)
+	_add_horizon_hills()
 	_add_water()
 	_add_reeds_and_trees()
+	_add_shore_details()
 	_add_rod()
 	_add_fish_actor()
 	_add_weather_particles()
 	_apply_weather()
 	_apply_season()
 
-func _add_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.name = label
-	body.position = pos
-	var mesh := BoxMesh.new()
-	mesh.size = size
+func _add_terrain_bank(far_bank: int) -> void:
+	# Dense triangulated terrain with a natural shoreline profile.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 100
+	var nz := 28
+	var x_min := -42.0
+	var x_max := 42.0
+	var z_near := -13.5 if far_bank < 0 else 3.0
+	var z_far := -25.0 if far_bank < 0 else 22.0
+	var noise := FastNoiseLite.new()
+	noise.seed = 441 + far_bank
+	noise.frequency = 0.075
+	for iz in range(nz):
+		for ix in range(nx):
+			var x0 := lerpf(x_min, x_max, float(ix) / nx)
+			var x1 := lerpf(x_min, x_max, float(ix + 1) / nx)
+			var z0 := lerpf(z_near, z_far, float(iz) / nz)
+			var z1 := lerpf(z_near, z_far, float(iz + 1) / nz)
+			var h00 := noise.get_noise_2d(x0, z0) * 0.48 + sin(x0 * 0.13) * 0.12
+			var h10 := noise.get_noise_2d(x1, z0) * 0.48 + sin(x1 * 0.13) * 0.12
+			var h01 := noise.get_noise_2d(x0, z1) * 0.48 + sin(x0 * 0.13) * 0.12
+			var h11 := noise.get_noise_2d(x1, z1) * 0.48 + sin(x1 * 0.13) * 0.12
+			if far_bank < 0:
+				h00 += 0.18 + float(iz) / nz * 2.4
+				h10 += 0.18 + float(iz) / nz * 2.4
+				h01 += 0.18 + float(iz + 1) / nz * 2.4
+				h11 += 0.18 + float(iz + 1) / nz * 2.4
+			else:
+				h00 += 0.12 + float(iz) / nz * 1.8
+				h10 += 0.12 + float(iz) / nz * 1.8
+				h01 += 0.12 + float(iz + 1) / nz * 1.8
+				h11 += 0.12 + float(iz + 1) / nz * 1.8
+			var a := Vector3(x0, h00, z0)
+			var b := Vector3(x1, h10, z0)
+			var c := Vector3(x0, h01, z1)
+			var d := Vector3(x1, h11, z1)
+			st.set_uv(Vector2(float(ix) / 8.0, float(iz) / 8.0)); st.add_vertex(a)
+			st.set_uv(Vector2(float(ix + 1) / 8.0, float(iz) / 8.0)); st.add_vertex(b)
+			st.set_uv(Vector2(float(ix) / 8.0, float(iz + 1) / 8.0)); st.add_vertex(c)
+			st.set_uv(Vector2(float(ix + 1) / 8.0, float(iz) / 8.0)); st.add_vertex(b)
+			st.set_uv(Vector2(float(ix + 1) / 8.0, float(iz + 1) / 8.0)); st.add_vertex(d)
+			st.set_uv(Vector2(float(ix) / 8.0, float(iz + 1) / 8.0)); st.add_vertex(c)
+	st.generate_normals()
+	var terrain_mesh := st.commit()
+	var ground := MeshInstance3D.new()
+	ground.name = "Рельєфний берег із полігональною сіткою"
+	ground.mesh = terrain_mesh
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.92
-	mesh.material = mat
-	if label == "Дальній берег" or label == "Ближній берег": shoreline_materials.append(mat)
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	body.add_child(instance)
-	add_child(body)
+	mat.albedo_color = Color("#46533b") if far_bank > 0 else Color("#344b37")
+	mat.roughness = 1.0
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ground.material_override = mat
+	add_child(ground)
+
+func _add_horizon_hills() -> void:
+	for i in range(16):
+		var hill := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = rng.randf_range(5.0, 10.0)
+		mesh.height = rng.randf_range(5.0, 10.0)
+		hill.mesh = mesh
+		hill.scale = Vector3(rng.randf_range(1.5, 3.2), 0.8, 0.7)
+		hill.position = Vector3(-48.0 + i * 6.4, 1.0, -31.0 - rng.randf_range(0.0, 5.0))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("#405c46").lerp(Color("#65765a"), rng.randf())
+		m.roughness = 1.0
+		hill.material_override = m
+		add_child(hill)
 
 func _add_water() -> void:
 	var water := MeshInstance3D.new()
@@ -188,45 +244,96 @@ void fragment() {
 	add_child(water)
 
 func _add_reeds_and_trees() -> void:
-	for i in range(42):
-		var x := rng.randf_range(-32.0, 32.0)
-		var z := rng.randf_range(-14.0, -11.5)
-		var trunk := CylinderMesh.new()
-		trunk.top_radius = 0.08
-		trunk.bottom_radius = 0.16
-		trunk.height = rng.randf_range(2.5, 4.5)
-		var tree := MeshInstance3D.new()
-		tree.mesh = trunk
-		tree.position = Vector3(x, trunk.height * 0.5 - 0.1, z)
+	# Multi-part trees: tapered trunks, visible branches and layered foliage crowns.
+	for i in range(58):
+		var x := rng.randf_range(-39.0, 39.0)
+		var z := rng.randf_range(-24.0, -16.0) if i < 38 else rng.randf_range(12.0, 20.0)
+		var height := rng.randf_range(3.8, 7.2)
+		var trunk := MeshInstance3D.new()
+		var trunk_mesh := CylinderMesh.new()
+		trunk_mesh.top_radius = 0.07
+		trunk_mesh.bottom_radius = 0.22
+		trunk_mesh.height = height
+		trunk.mesh = trunk_mesh
+		trunk.position = Vector3(x, height * 0.5, z)
 		var bark := StandardMaterial3D.new()
-		bark.albedo_color = Color("#554332")
-		tree.material_override = bark
-		add_child(tree)
-		var crown := MeshInstance3D.new()
-		var foliage := SphereMesh.new()
-		foliage.radius = rng.randf_range(0.8, 1.35)
-		foliage.height = foliage.radius * 2.0
-		crown.mesh = foliage
-		crown.position = tree.position + Vector3(0, trunk.height * 0.55, 0)
-		var leaves := StandardMaterial3D.new()
-		leaves.albedo_color = Color("#244c36")
-		leaves.roughness = 1.0
-		tree_leaf_materials.append(leaves)
-		crown.material_override = leaves
-		add_child(crown)
-	for i in range(65):
-		var reed := MeshInstance3D.new()
-		var blade := CylinderMesh.new()
-		blade.top_radius = 0.012
-		blade.bottom_radius = 0.025
-		blade.height = rng.randf_range(0.7, 1.5)
-		reed.mesh = blade
-		reed.position = Vector3(rng.randf_range(-30.0, 30.0), blade.height * 0.5, rng.randf_range(0.1, 2.8))
-		var green := StandardMaterial3D.new()
-		green.albedo_color = Color("#66733c")
-		reed_materials.append(green)
-		reed.material_override = green
-		add_child(reed)
+		bark.albedo_color = Color("#49382a").lerp(Color("#72543a"), rng.randf())
+		bark.roughness = 1.0
+		trunk.material_override = bark
+		add_child(trunk)
+		for branch_index in range(3):
+			var branch := MeshInstance3D.new()
+			var bm := CylinderMesh.new()
+			bm.top_radius = 0.025
+			bm.bottom_radius = 0.075
+			bm.height = rng.randf_range(1.0, 1.8)
+			branch.mesh = bm
+			branch.position = Vector3(x + rng.randf_range(-0.55, 0.55), height * rng.randf_range(0.52, 0.78), z)
+			branch.rotation_degrees = Vector3(0, 0, rng.randf_range(-55.0, 55.0))
+			branch.material_override = bark
+			add_child(branch)
+		for crown_index in range(5):
+			var crown := MeshInstance3D.new()
+			var foliage := SphereMesh.new()
+			foliage.radius = rng.randf_range(0.85, 1.5)
+			foliage.height = foliage.radius * rng.randf_range(1.4, 2.0)
+			crown.mesh = foliage
+			crown.position = Vector3(x + rng.randf_range(-1.0, 1.0), height * 0.72 + rng.randf_range(-0.25, 1.1), z + rng.randf_range(-0.8, 0.8))
+			crown.scale = Vector3(1.0, 0.85, 1.0)
+			var leaves := StandardMaterial3D.new()
+			leaves.albedo_color = Color("#244b32").lerp(Color("#477448"), rng.randf() * 0.65)
+			leaves.roughness = 0.94
+			tree_leaf_materials.append(leaves)
+			crown.material_override = leaves
+			add_child(crown)
+	# Reeds with individual blades, varied heights and clumps along the waterline.
+	for clump in range(100):
+		var cx := rng.randf_range(-40.0, 40.0)
+		var cz := rng.randf_range(1.2, 3.6)
+		for blade_index in range(rng.randi_range(3, 7)):
+			var reed := MeshInstance3D.new()
+			var blade := CylinderMesh.new()
+			blade.top_radius = 0.006
+			blade.bottom_radius = 0.035
+			blade.height = rng.randf_range(0.75, 1.85)
+			reed.mesh = blade
+			reed.position = Vector3(cx + rng.randf_range(-0.35, 0.35), blade.height * 0.5, cz + rng.randf_range(-0.35, 0.35))
+			reed.rotation_degrees.z = rng.randf_range(-8.0, 8.0)
+			var green := StandardMaterial3D.new()
+			green.albedo_color = Color("#66733c").lerp(Color("#a08b4b"), rng.randf() * 0.35)
+			green.roughness = 1.0
+			reed_materials.append(green)
+			reed.material_override = green
+			add_child(reed)
+
+func _add_shore_details() -> void:
+	# Rocks, driftwood and grass tufts break up the shoreline silhouette.
+	for i in range(95):
+		var rock := MeshInstance3D.new()
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = rng.randf_range(0.16, 0.62)
+		rock_mesh.height = rock_mesh.radius * rng.randf_range(0.55, 1.1)
+		rock.mesh = rock_mesh
+		rock.position = Vector3(rng.randf_range(-40.0, 40.0), 0.05, rng.randf_range(3.0, 7.0))
+		rock.rotation_degrees = Vector3(rng.randf_range(-15, 15), rng.randf_range(0, 180), rng.randf_range(-15, 15))
+		rock.scale = Vector3(1.4, 0.65, 0.9)
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color("#55564d").lerp(Color("#898477"), rng.randf() * 0.5)
+		stone.roughness = 0.96
+		rock.material_override = stone
+		add_child(rock)
+	for i in range(220):
+		var grass := MeshInstance3D.new()
+		var blade := PrismMesh.new()
+		blade.size = Vector3(0.10, rng.randf_range(0.25, 0.7), 0.035)
+		grass.mesh = blade
+		grass.position = Vector3(rng.randf_range(-41.0, 41.0), 0.15, rng.randf_range(4.0, 12.0))
+		grass.rotation_degrees.y = rng.randf_range(0, 180)
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color("#526a3d").lerp(Color("#8b9250"), rng.randf() * 0.5)
+		gm.roughness = 1.0
+		grass.material_override = gm
+		add_child(grass)
 
 func _add_rod() -> void:
 	var rod := MeshInstance3D.new()
