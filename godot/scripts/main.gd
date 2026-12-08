@@ -120,6 +120,9 @@ func _build_world() -> void:
 	_add_water()
 	_add_reeds_and_trees()
 	_add_rod()
+	_add_fish_actor()
+	_apply_weather()
+	_apply_season()
 
 func _add_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
@@ -266,6 +269,10 @@ func _build_hud() -> void:
 	status_label.text = "Риболовля"
 	status_label.add_theme_color_override("font_color", Color.WHITE)
 	top_row.add_child(status_label)
+	var weather_button := Button.new()
+	weather_button.text = "ПОГОДА"
+	weather_button.pressed.connect(_cycle_weather)
+	top_row.add_child(weather_button)
 
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -337,7 +344,10 @@ func _on_cast() -> void:
 		"bite":
 			bite_timer.stop()
 			fishing_state = "fight"
-			fight_timer.start(18.0)
+			if is_instance_valid(fish_actor):
+				fish_actor.visible = true
+				_configure_fish_actor()
+			fight_timer.start(30.0)
 			cast_button.text = "ПІДМОТУВАТИ"
 			_set_status("ПІДСІЧКА! Тримайте натяг і підмотуйте рибу натисканням.")
 		"fight":
@@ -423,16 +433,42 @@ func _on_fight_timeout() -> void:
 		_reset_fishing("Риба зійшла. Спробуйте змінити снасть або тактику.")
 
 func _process(delta: float) -> void:
+	world_clock += delta
+	weather_clock += delta
+	season_clock += delta
+	if weather_clock >= 75.0:
+		weather_clock = 0.0
+		weather_index = rng.randi_range(0, weather_names.size() - 1)
+		_apply_weather()
+	if season_clock >= 240.0:
+		season_clock = 0.0
+		season_index = (season_index + 1) % season_names.size()
+		_apply_season()
+	if is_instance_valid(sun_light):
+		sun_light.rotation_degrees.x = -28.0 - sin(world_clock * 0.012) * 22.0
+	if is_instance_valid(fish_actor) and fish_actor.visible:
+		fish_actor.position.x = sin(world_clock * 2.8) * 0.32
+		fish_actor.position.y = 0.22 + sin(world_clock * 4.2) * 0.08
+		if is_instance_valid(fish_tail): fish_tail.rotation.z = sin(world_clock * 9.0) * 0.55
 	if fishing_state == "fight":
-		line_tension = maxf(0.12, line_tension - delta * 0.055)
-		if rng.randf() < delta * 0.45:
-			line_tension = minf(1.0, line_tension + rng.randf_range(0.04, 0.16))
+		var drag_limit := _reel_drag_limit()
+		line_tension = maxf(0.10, line_tension - delta * (0.08 + drag_limit * 0.06))
+		reel_heat = maxf(0.0, reel_heat - delta * 0.12)
+		if rng.randf() < delta * (0.35 + fish_stamina * 0.65):
+			line_tension = minf(1.0, line_tension + rng.randf_range(0.06, 0.18) * (1.0 - drag_limit * 0.35))
+			fish_stamina = maxf(0.0, fish_stamina - delta * 0.018)
 		if line_tension > _line_break_threshold():
 			fight_timer.stop()
-			_reset_fishing("Обрив! Натяг волосіні був занадто сильним.")
+			_reset_fishing("Обрив! Зменште натяг або встановіть міцнішу волосінь.")
+		elif fish_stamina <= 0.0:
+			fight_progress = minf(1.0, fight_progress + delta * 0.09)
+			if fight_progress >= 1.0:
+				fight_timer.stop()
+				_land_fish()
 
 func _land_fish() -> void:
 	fishing_state = "idle"
+	if is_instance_valid(fish_actor): fish_actor.visible = false
 	var reward := maxi(15, int(current_fish_weight * 42.0))
 	coins += reward
 	catch_count += 1
@@ -453,6 +489,7 @@ func _land_fish() -> void:
 
 func _reset_fishing(message: String) -> void:
 	fishing_state = "idle"
+	if is_instance_valid(fish_actor): fish_actor.visible = false
 	bite_timer.stop()
 	fight_timer.stop()
 	cast_button.text = "ЗАКИНУТИ"
