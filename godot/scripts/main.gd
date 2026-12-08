@@ -420,6 +420,7 @@ func _land_fish() -> void:
 	catch_records.push_front({
 		"fish": current_fish_name,
 		"weight": current_fish_weight,
+		"length_cm": fish_length_cm,
 		"location": str(LOCATIONS[current_location].get("name", "Невідома водойма")),
 		"date": Time.get_datetime_string_from_system(false, true),
 		"reward": reward
@@ -671,6 +672,8 @@ func _save_profile() -> void:
 		"player_xp": player_xp,
 		"coins": coins,
 		"catch_records": catch_records,
+		"owned_gear": owned_gear,
+		"equipped_gear": equipped_gear,
 		"current_location": current_location
 	}
 	var file := FileAccess.open("user://profile.json", FileAccess.WRITE)
