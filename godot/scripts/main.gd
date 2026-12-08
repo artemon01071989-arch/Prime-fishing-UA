@@ -52,6 +52,7 @@ func _ready() -> void:
 	_load_gear_catalog()
 	_load_fish_species()
 	_load_profile()
+	_ensure_starter_gear()
 	_build_world()
 	_build_hud()
 	bite_timer = Timer.new()
@@ -347,9 +348,31 @@ func _on_bite() -> void:
 		_reset_fishing("Запізно! Риба виплюнула наживку.")
 
 func _choose_fish() -> Dictionary:
-	if fish_species.is_empty():
-		return {"name": "Окунь", "min_weight_kg": 0.05, "max_weight_kg": 2.2}
-	return fish_species[rng.randi_range(0, fish_species.size() - 1)]
+	var available: Array = []
+	var local_names := str(LOCATIONS[current_location].get("fish", "")).split(",")
+	for species in fish_species:
+		var species_name := str(species.get("name", ""))
+		for local_name in local_names:
+			if species_name == str(local_name).strip_edges():
+				available.append(species)
+				break
+	if available.is_empty():
+		available = fish_species
+	if available.is_empty():
+		return {"name": "Окунь", "min_weight_kg": 0.05, "max_weight_kg": 2.2, "min_length_cm": 8, "max_length_cm": 50}
+	return available[rng.randi_range(0, available.size() - 1)]
+
+func _ensure_starter_gear() -> void:
+	var starter := ["Поплавкова махова 4 м", "Безінерційна 1000", "Моно волосінь 0.18 мм", "Гачки №10–14", "Черв'як"]
+	for item_name in starter:
+		if not owned_gear.has(item_name):
+			owned_gear.append(item_name)
+	equipped_gear["float"] = "Поплавкова махова 4 м"
+	equipped_gear["reel"] = "Безінерційна 1000"
+	equipped_gear["line"] = "Моно волосінь 0.18 мм"
+	equipped_gear["terminal"] = "Гачки №10–14"
+	equipped_gear["bait"] = "Черв'як"
+	_save_profile()
 
 func _on_fight_timeout() -> void:
 	if fishing_state == "fight":
