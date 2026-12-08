@@ -54,6 +54,8 @@ var gear_list: ItemList
 var gear_info: Label
 var fish_length_cm := 0.0
 var world_environment: Environment
+var sky_material: ProceduralSkyMaterial
+var shoreline_materials: Array[StandardMaterial3D] = []
 var sun_light: DirectionalLight3D
 var water_material: ShaderMaterial
 var weather_index := 0
@@ -104,6 +106,7 @@ func _build_world() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
+	sky_material = sky_mat
 	sky_mat.sky_top_color = Color("#17618a")
 	sky_mat.sky_horizon_color = Color("#e5a96b")
 	sky_mat.ground_bottom_color = Color("#142b2a")
@@ -144,6 +147,7 @@ func _add_box(label: String, pos: Vector3, size: Vector3, color: Color) -> void:
 	mat.albedo_color = color
 	mat.roughness = 0.92
 	mesh.material = mat
+	if label == "Дальній берег" or label == "Ближній берег": shoreline_materials.append(mat)
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	body.add_child(instance)
@@ -766,6 +770,16 @@ func _apply_season() -> void:
 		water_material.set_shader_parameter("shallow_color", shallow[season_index])
 
 func _apply_location_environment() -> void:
+	var shore_colors := [Color("#334b37"), Color("#526143"), Color("#46523d"), Color("#435f50"), Color("#4b4932"), Color("#53614a"), Color("#425b50"), Color("#625b40"), Color("#425d45"), Color("#52634a"), Color("#435a4e"), Color("#445c50")]
+	var water_colors := [Color("#24606a"), Color("#1b5660"), Color("#225a67"), Color("#2a6570"), Color("#1d5367"), Color("#245d68"), Color("#1e5962"), Color("#2b5e66"), Color("#1f5362"), Color("#285f67"), Color("#205963"), Color("#35636b")]
+	var index := clampi(current_location, 0, shore_colors.size() - 1)
+	for material in shoreline_materials:
+		material.albedo_color = shore_colors[index]
+	if is_instance_valid(water_material):
+		water_material.set_shader_parameter("deep_color", water_colors[index])
+		water_material.set_shader_parameter("shallow_color", water_colors[index].lightened(0.24))
+	if is_instance_valid(sky_material):
+		sky_material.sky_horizon_color = Color("#d6b38b") if current_location % 3 == 0 else Color("#a8c3c6")
 	_apply_season()
 	_set_status("Ви на водоймі: %s" % str(LOCATIONS[current_location].get("name", "")))
 
