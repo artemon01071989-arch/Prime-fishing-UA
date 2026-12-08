@@ -33,6 +33,7 @@ var gear_catalog: Dictionary = {}
 func _ready() -> void:
 	rng.randomize()
 	_load_gear_catalog()
+	_load_profile()
 	_build_world()
 	_build_hud()
 	_set_status("Оберіть водойму та закидайте вудку")
@@ -281,7 +282,10 @@ func _on_cast() -> void:
 		var fish := species[rng.randi_range(0, species.size() - 1)]
 		var weight := snappedf(rng.randf_range(0.25, 7.8), 0.01)
 		catch_count += 1
-		_set_status("Є клювання! %s • %.2f кг • уловів: %d" % [fish, weight, catch_count])
+		var gained_xp := 25 + int(weight * 5.0)
+		_add_xp(gained_xp)
+		_set_status("Є клювання! %s • %.2f кг • уловів: %d • рівень %d" % [fish, weight, catch_count, player_level])
+		_save_profile()
 
 func _toggle_inventory() -> void:
 	if is_instance_valid(inventory_panel):
@@ -397,6 +401,38 @@ func _choose_location(index: int) -> void:
 func _open_location_map(latitude: float, longitude: float) -> void:
 	var url := "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f" % [latitude, longitude]
 	OS.shell_open(url)
+
+func _load_profile() -> void:
+	var path := "user://profile.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		player_level = max(1, int(parsed.get("player_level", 1)))
+		catch_count = max(0, int(parsed.get("catch_count", 0)))
+		current_location = clampi(int(parsed.get("current_location", 0)), 0, LOCATIONS.size() - 1)
+
+func _save_profile() -> void:
+	var data := {
+		"player_level": player_level,
+		"catch_count": catch_count,
+		"current_location": current_location
+	}
+	var file := FileAccess.open("user://profile.json", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data, "\t"))
+
+var player_xp := 0
+
+func _add_xp(amount: int) -> void:
+	player_xp += amount
+	var required := player_level * 100
+	while player_xp >= required:
+		player_xp -= required
+		player_level += 1
+		_set_status("НОВИЙ РІВЕНЬ! %d • відкрито нові водойми та спорядження" % player_level)
+		required = player_level * 100
+	_save_profile()
 
 func _show_catch_log() -> void:
 	var popup := AcceptDialog.new()
