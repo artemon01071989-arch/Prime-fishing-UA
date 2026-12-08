@@ -196,6 +196,7 @@ func _add_reeds_and_trees() -> void:
 		var leaves := StandardMaterial3D.new()
 		leaves.albedo_color = Color("#244c36")
 		leaves.roughness = 1.0
+		tree_leaf_materials.append(leaves)
 		crown.material_override = leaves
 		add_child(crown)
 	for i in range(65):
@@ -208,6 +209,7 @@ func _add_reeds_and_trees() -> void:
 		reed.position = Vector3(rng.randf_range(-30.0, 30.0), blade.height * 0.5, rng.randf_range(0.1, 2.8))
 		var green := StandardMaterial3D.new()
 		green.albedo_color = Color("#66733c")
+		reed_materials.append(green)
 		reed.material_override = green
 		add_child(reed)
 
@@ -331,7 +333,12 @@ func _on_cast() -> void:
 			fishing_state = "waiting"
 			fight_progress = 0.0
 			line_tension = 0.35
-			bite_timer.start(rng.randf_range(5.0, 13.0))
+			fish_stamina = 1.0
+			reel_heat = 0.0
+			var bite_delay := rng.randf_range(5.0, 13.0)
+			if weather_index == 2: bite_delay *= 1.18
+			if season_index == 1: bite_delay *= 0.92
+			bite_timer.start(bite_delay)
 			cast_button.text = "ПЕРЕВІРИТИ"
 			_set_status("Закид виконано • стежте за поплавком / вершинкою")
 			if is_instance_valid(camera):
@@ -666,7 +673,7 @@ func _show_locations() -> void:
 	var popup := AcceptDialog.new()
 	popup.title = "ІНТЕРАКТИВНА КАРТА ВОДОЙМ УКРАЇНИ"
 	popup.min_size = Vector2i(620, 520)
-	var map_view := Control.new()
+	var map_view = Control.new()
 	map_view.set_script(load("res://scripts/map_widget.gd"))
 	map_view.locations = LOCATIONS
 	map_view.player_level = player_level
