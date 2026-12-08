@@ -320,9 +320,9 @@ func _on_cast() -> void:
 			cast_button.text = "ПІДМОТУВАТИ"
 			_set_status("ПІДСІЧКА! Тримайте натяг і підмотуйте рибу натисканням.")
 		"fight":
-			fight_progress = minf(1.0, fight_progress + rng.randf_range(0.10, 0.17))
+			fight_progress = minf(1.0, fight_progress + rng.randf_range(0.10, 0.17) * _reel_efficiency())
 			line_tension = minf(1.0, line_tension + rng.randf_range(0.04, 0.12))
-			if line_tension > 0.92:
+			if line_tension > _line_break_threshold():
 				fight_timer.stop()
 				_reset_fishing("Риба зірвалася через надмірний натяг волосіні.")
 			elif fight_progress >= 1.0:
@@ -374,6 +374,24 @@ func _ensure_starter_gear() -> void:
 	equipped_gear["bait"] = "Черв'як"
 	_save_profile()
 
+func _line_break_threshold() -> float:
+	var line_name := str(equipped_gear.get("line", "Моно волосінь 0.18 мм"))
+	if line_name.contains("0.22") or line_name.contains("0.35"):
+		return 0.96
+	if line_name.contains("0.16") or line_name.contains("0.25"):
+		return 0.86
+	if line_name.contains("0.10"):
+		return 0.76
+	return 0.68
+
+func _reel_efficiency() -> float:
+	var rod_name := str(equipped_gear.get("float", ""))
+	if rod_name.contains("Коропове") or rod_name.contains("посилене") or rod_name.contains("Хеві"):
+		return 1.22
+	if rod_name.contains("Фідер") or rod_name.contains("Медіум"):
+		return 1.10
+	return 1.0
+
 func _on_fight_timeout() -> void:
 	if fishing_state == "fight":
 		_reset_fishing("Риба зійшла. Спробуйте змінити снасть або тактику.")
@@ -383,7 +401,7 @@ func _process(delta: float) -> void:
 		line_tension = maxf(0.12, line_tension - delta * 0.055)
 		if rng.randf() < delta * 0.45:
 			line_tension = minf(1.0, line_tension + rng.randf_range(0.04, 0.16))
-		if line_tension > 0.98:
+		if line_tension > _line_break_threshold():
 			fight_timer.stop()
 			_reset_fishing("Обрив! Натяг волосіні був занадто сильним.")
 
