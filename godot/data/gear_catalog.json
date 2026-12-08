@@ -1,53 +1,424 @@
 {
+  "currency": "UAH",
   "categories": [
     {
-      "name": "Вудки",
+      "id": "rods",
+      "name": "Вудилища",
       "items": [
-        "Поплавкова махова",
-        "Болонська телескопічна",
-        "Фідерне вудилище",
-        "Коропове вудилище"
+        {
+          "name": "Поплавкова махова 4 м",
+          "class": "float",
+          "price_uah": 450,
+          "unlock_level": 1,
+          "description": "Легка снасть для ставків і тихої води."
+        },
+        {
+          "name": "Болонська телескопічна 5 м",
+          "class": "float",
+          "price_uah": 780,
+          "unlock_level": 2,
+          "description": "Для проводки на річці."
+        },
+        {
+          "name": "Матчева 3.9 м",
+          "class": "float",
+          "price_uah": 1450,
+          "unlock_level": 5,
+          "description": "Дальній поплавковий закид."
+        },
+        {
+          "name": "Фідер 3.6 м, 120 г",
+          "class": "feeder",
+          "price_uah": 1850,
+          "unlock_level": 4,
+          "description": "Донна ловля на течії та водосховищі."
+        },
+        {
+          "name": "Пікер 2.7 м",
+          "class": "feeder",
+          "price_uah": 990,
+          "unlock_level": 3,
+          "description": "Легка фідерна ловля."
+        },
+        {
+          "name": "Коропове 3.6 м, 3 lb",
+          "class": "carp",
+          "price_uah": 2600,
+          "unlock_level": 8,
+          "description": "Для потужних коропових монтажів."
+        },
+        {
+          "name": "Телескопічне універсальне 3.3 м",
+          "class": "universal",
+          "price_uah": 620,
+          "unlock_level": 2,
+          "description": "Універсальний початковий комплект."
+        },
+        {
+          "name": "Морське/сомове посилене 2.7 м",
+          "class": "heavy",
+          "price_uah": 3100,
+          "unlock_level": 12,
+          "description": "Посилена снасть для великої риби."
+        }
       ]
     },
     {
+      "id": "spinning",
       "name": "Спінінги",
       "items": [
-        "Ультралайт",
-        "Лайт",
-        "Медіум",
-        "Хеві",
-        "Джиговий",
-        "Твічинговий"
+        {
+          "name": "Ультралайт 1–7 г",
+          "class": "spinning",
+          "price_uah": 520,
+          "unlock_level": 2,
+          "description": "Мікроприманки, окунь."
+        },
+        {
+          "name": "Лайт 3–15 г",
+          "class": "spinning",
+          "price_uah": 850,
+          "unlock_level": 3,
+          "description": "Легка щука й окунь."
+        },
+        {
+          "name": "Медіум 7–28 г",
+          "class": "spinning",
+          "price_uah": 1350,
+          "unlock_level": 5,
+          "description": "Універсальний джиг і воблери."
+        },
+        {
+          "name": "Медіум-хеві 10– forty g",
+          "class": "spinning",
+          "price_uah": 1750,
+          "unlock_level": 7,
+          "description": "Важчі приманки та течія."
+        },
+        {
+          "name": "Хеві 20–60 г",
+          "class": "spinning",
+          "price_uah": 2300,
+          "unlock_level": 10,
+          "description": "Великі приманки й трофейна щука."
+        },
+        {
+          "name": "Джиговий швидкий 5–25 г",
+          "class": "spinning",
+          "price_uah": 1480,
+          "unlock_level": 6,
+          "description": "Чутлива вершинка для джигу."
+        },
+        {
+          "name": "Твічинговий 7–28 г",
+          "class": "spinning",
+          "price_uah": 1590,
+          "unlock_level": 7,
+          "description": "Ривкова проводка воблерів."
+        }
       ]
     },
     {
-      "name": "Снасті",
+      "id": "reels",
+      "name": "Котушки",
       "items": [
-        "Котушки",
-        "Волосінь",
-        "Плетені шнури",
-        "Гачки",
-        "Повідці",
-        "Грузила",
-        "Годівниці",
-        "Поплавки",
-        "Воблери",
-        "Блешні",
-        "Силіконові приманки"
+        {
+          "name": "Безінерційна 1000",
+          "class": "reel",
+          "price_uah": 390,
+          "unlock_level": 1,
+          "description": "Для ультралайту."
+        },
+        {
+          "name": "Безінерційна 2500",
+          "class": "reel",
+          "price_uah": 650,
+          "unlock_level": 2,
+          "description": "Універсальний розмір."
+        },
+        {
+          "name": "Безінерційна 4000",
+          "class": "reel",
+          "price_uah": 980,
+          "unlock_level": 4,
+          "description": "Для фідера та середнього спінінга."
+        },
+        {
+          "name": "Коропова з бейтранером",
+          "class": "reel",
+          "price_uah": 1850,
+          "unlock_level": 8,
+          "description": "Для коропової ловлі."
+        },
+        {
+          "name": "Мультиплікатор посилений",
+          "class": "reel",
+          "price_uah": 2400,
+          "unlock_level": 12,
+          "description": "Для важких снастей."
+        }
       ]
     },
     {
-      "name": "Прикормки",
+      "id": "lines",
+      "name": "Волосінь і шнури",
       "items": [
-        "Сухі суміші",
-        "Фідерні суміші",
-        "Коропові суміші",
-        "Пелетс",
-        "Бойли",
-        "Ароматизатори",
-        "Кукурудза",
-        "Опариш",
-        "Черв'як"
+        {
+          "name": "Моно волосінь 0.18 мм",
+          "class": "line",
+          "price_uah": 90,
+          "unlock_level": 1,
+          "description": "Тонка основна волосінь."
+        },
+        {
+          "name": "Моно волосінь 0.25 мм",
+          "class": "line",
+          "price_uah": 130,
+          "unlock_level": 2,
+          "description": "Універсальний діаметр."
+        },
+        {
+          "name": "Моно волосінь 0.35 мм",
+          "class": "line",
+          "price_uah": 180,
+          "unlock_level": 4,
+          "description": "Підвищена міцність."
+        },
+        {
+          "name": "Плетений шнур 0.10 мм",
+          "class": "line",
+          "price_uah": 260,
+          "unlock_level": 3,
+          "description": "Чутливість для легкого спінінга."
+        },
+        {
+          "name": "Плетений шнур 0.16 мм",
+          "class": "line",
+          "price_uah": 390,
+          "unlock_level": 6,
+          "description": "Для джигу та середніх приманок."
+        },
+        {
+          "name": "Плетений шнур 0.22 мм",
+          "class": "line",
+          "price_uah": 520,
+          "unlock_level": 9,
+          "description": "Для важких приманок."
+        }
+      ]
+    },
+    {
+      "id": "terminal",
+      "name": "Монтажі та оснащення",
+      "items": [
+        {
+          "name": "Гачки №10–14",
+          "class": "terminal",
+          "price_uah": 45,
+          "unlock_level": 1,
+          "description": "Для опариша й черв'яка."
+        },
+        {
+          "name": "Гачки №4–8",
+          "class": "terminal",
+          "price_uah": 60,
+          "unlock_level": 2,
+          "description": "Для кукурудзи та більших наживок."
+        },
+        {
+          "name": "Повідці флюорокарбонові",
+          "class": "terminal",
+          "price_uah": 95,
+          "unlock_level": 3,
+          "description": "Менш помітний повідець."
+        },
+        {
+          "name": "Повідці сталеві",
+          "class": "terminal",
+          "price_uah": 110,
+          "unlock_level": 4,
+          "description": "Захист від щучих зубів."
+        },
+        {
+          "name": "Грузила набір",
+          "class": "terminal",
+          "price_uah": 85,
+          "unlock_level": 1,
+          "description": "Різна вага для монтажів."
+        },
+        {
+          "name": "Годівниця фідерна 40 г",
+          "class": "terminal",
+          "price_uah": 55,
+          "unlock_level": 2,
+          "description": "Для донної прикормки."
+        },
+        {
+          "name": "Годівниця фідерна 80 г",
+          "class": "terminal",
+          "price_uah": 75,
+          "unlock_level": 4,
+          "description": "Для течії."
+        },
+        {
+          "name": "Поплавок 3 г",
+          "class": "terminal",
+          "price_uah": 35,
+          "unlock_level": 1,
+          "description": "Для тихої води."
+        },
+        {
+          "name": "Поплавок ваглер 10 г",
+          "class": "terminal",
+          "price_uah": 90,
+          "unlock_level": 4,
+          "description": "Для дальнього закиду."
+        }
+      ]
+    },
+    {
+      "id": "lures",
+      "name": "Приманки",
+      "items": [
+        {
+          "name": "Воблер minnow 7 см",
+          "class": "lure",
+          "price_uah": 180,
+          "unlock_level": 3,
+          "description": "Для твічингу."
+        },
+        {
+          "name": "Воблер crank 5 см",
+          "class": "lure",
+          "price_uah": 160,
+          "unlock_level": 3,
+          "description": "Для рівномірної проводки."
+        },
+        {
+          "name": "Коливна блешня 18 г",
+          "class": "lure",
+          "price_uah": 95,
+          "unlock_level": 2,
+          "description": "Для щуки."
+        },
+        {
+          "name": "Обертова блешня №2",
+          "class": "lure",
+          "price_uah": 85,
+          "unlock_level": 2,
+          "description": "Для окуня."
+        },
+        {
+          "name": "Силіконова приманка 7 см",
+          "class": "lure",
+          "price_uah": 55,
+          "unlock_level": 2,
+          "description": "Для джигу."
+        },
+        {
+          "name": "Силіконова приманка 12 см",
+          "class": "lure",
+          "price_uah": 85,
+          "unlock_level": 5,
+          "description": "Для великого хижака."
+        },
+        {
+          "name": "Джиг-головки 10–20 г",
+          "class": "lure",
+          "price_uah": 70,
+          "unlock_level": 3,
+          "description": "Для силіконових приманок."
+        }
+      ]
+    },
+    {
+      "id": "bait",
+      "name": "Наживки та прикормки",
+      "items": [
+        {
+          "name": "Черв'як",
+          "class": "bait",
+          "price_uah": 35,
+          "unlock_level": 1,
+          "description": "Карась, лящ, окунь."
+        },
+        {
+          "name": "Опариш",
+          "class": "bait",
+          "price_uah": 30,
+          "unlock_level": 1,
+          "description": "Плітка, лящ, окунь."
+        },
+        {
+          "name": "Мотиль",
+          "class": "bait",
+          "price_uah": 45,
+          "unlock_level": 2,
+          "description": "Для холодної води."
+        },
+        {
+          "name": "Кукурудза",
+          "class": "bait",
+          "price_uah": 40,
+          "unlock_level": 2,
+          "description": "Карась і короп."
+        },
+        {
+          "name": "Перловка",
+          "class": "bait",
+          "price_uah": 35,
+          "unlock_level": 2,
+          "description": "Біла риба."
+        },
+        {
+          "name": "Бойли 16 мм",
+          "class": "bait",
+          "price_uah": 110,
+          "unlock_level": 6,
+          "description": "Коропова ловля."
+        },
+        {
+          "name": "Пелетс",
+          "class": "bait",
+          "price_uah": 95,
+          "unlock_level": 5,
+          "description": "Короп і карась."
+        },
+        {
+          "name": "Фідерна суміш",
+          "class": "bait",
+          "price_uah": 85,
+          "unlock_level": 3,
+          "description": "Створює кормову пляму."
+        },
+        {
+          "name": "Коропова суміш",
+          "class": "bait",
+          "price_uah": 120,
+          "unlock_level": 5,
+          "description": "Для коропових водойм."
+        },
+        {
+          "name": "Універсальна суха суміш",
+          "class": "bait",
+          "price_uah": 65,
+          "unlock_level": 1,
+          "description": "Стартова прикормка."
+        },
+        {
+          "name": "Ароматизатор ваніль",
+          "class": "bait",
+          "price_uah": 75,
+          "unlock_level": 4,
+          "description": "Підсилює привабливість суміші."
+        },
+        {
+          "name": "Ароматизатор часник",
+          "class": "bait",
+          "price_uah": 75,
+          "unlock_level": 4,
+          "description": "Для донної ловлі."
+        }
       ]
     }
   ]
