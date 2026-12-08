@@ -295,6 +295,17 @@
       const tensBox = document.getElementById('tension-container');
 
       if (phase === 'idle') {
+        const artificialLures = ['spinner', 'wobbler', 'silicone'];
+        const usingArtificialLure = artificialLures.includes(state.baitId);
+        const usingSpinningRod = state.rodId === 'rod_spin';
+        if (usingArtificialLure && !usingSpinningRod) {
+          banner.textContent = 'Для блешні, воблера або силікону спочатку обери спінінг у магазині.';
+          return;
+        }
+        if (usingSpinningRod && !usingArtificialLure) {
+          banner.textContent = 'Для спінінга обери штучну приманку: блешню, воблер або силікон.';
+          return;
+        }
         phase = 'waiting';
         bobber.x = 0.42 + Math.random() * 0.16;
         bobber.z = 0.35 + Math.random() * 0.2;
@@ -340,7 +351,14 @@
           return !predator || (f.key === 'okun' && state.baitId === 'worm');
         });
         const matched = styleCandidates.filter(f => f.bait.includes(state.baitId));
-        const pool = matched.length ? matched : (styleCandidates.length ? styleCandidates : candidates);
+        const pool = matched.length ? matched : styleCandidates;
+        if (!pool.length) {
+          phase = 'idle';
+          tensBox.style.display = 'none';
+          btn.textContent = '🎣 ЗАКИНУТИ';
+          banner.textContent = 'Для цієї водойми потрібна інша наживка або снасть.';
+          return;
+        }
         const chosen = pool[Math.floor(Math.random() * pool.length)];
         const weight = +(chosen.minW + Math.random() * (chosen.maxW - chosen.minW)).toFixed(2);
         const length = Math.min(220, Math.round(15 + Math.sqrt(weight) * 18 + Math.random() * 12));
