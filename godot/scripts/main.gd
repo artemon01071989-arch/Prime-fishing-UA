@@ -659,7 +659,9 @@ func _load_profile() -> void:
 		catch_count = max(0, int(parsed.get("catch_count", 0)))
 		player_xp = max(0, int(parsed.get("player_xp", 0)))
 		coins = max(0, int(parsed.get("coins", 2500)))
-		catch_records = parsed.get("catch_records", [])\n\t\towned_gear = parsed.get("owned_gear", [])\n\t\tequipped_gear = parsed.get("equipped_gear", {})
+		catch_records = parsed.get("catch_records", [])
+		owned_gear = parsed.get("owned_gear", [])
+		equipped_gear = parsed.get("equipped_gear", {})
 		current_location = clampi(int(parsed.get("current_location", 0)), 0, LOCATIONS.size() - 1)
 
 func _save_profile() -> void:
