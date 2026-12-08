@@ -1,0 +1,31 @@
+name: Godot 3D project check
+
+on:
+  push:
+    branches: [godot-3d-foundation]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-check.yml"
+  pull_request:
+    paths:
+      - "godot/**"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.4.1
+        uses: chickensoft-games/setup-godot@v1
+        with:
+          version: 4.4.1
+          use-dotnet: false
+
+      - name: Import project
+        run: godot --headless --editor --path godot --quit
+
+      - name: Run scene smoke test
+        run: godot --headless --path godot --quit-after 8
