@@ -83,7 +83,7 @@ func _draw() -> void:
 		draw_circle(pos, 7.0, color)
 		draw_arc(pos, 8.5, 0.0, TAU, 24, Color("#061017"), 1.5)
 		draw_string(ThemeDB.fallback_font, pos + Vector2(11, 4), str(loc.get("short", loc.get("name", "Вода"))), HORIZONTAL_ALIGNMENT_LEFT, 170, 10, Color.WHITE)
-	draw_string(ThemeDB.fallback_font, Vector2(18, size.y - 14), "СХЕМА КАРТИ • точки водойм приблизні, не навігація", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 10, Color("#b7c5c9"))
+	draw_string(ThemeDB.fallback_font, Vector2(18, size.y - 14), "КОНТУР: Natural Earth • річки схематичні • точки приблизні", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 10, Color("#b7c5c9"))
 
 func _location_position(loc: Dictionary) -> Vector2:
 	var lat := float(loc.get("lat", 49.0))
