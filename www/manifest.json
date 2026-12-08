@@ -1,0 +1,16 @@
+{
+  "name": "Риболовля України 3D",
+  "short_name": "Риболовля UA",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0057B7",
+  "theme_color": "#FFD700",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
