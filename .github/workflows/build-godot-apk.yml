@@ -1,0 +1,58 @@
+name: Build PRIME FISHING UA Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [godot-3d-foundation]
+    paths:
+      - "godot/**"
+      - ".github/workflows/build-godot-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Godot 4.4.1 and matching export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.4.1
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project
+        run: godot --headless --editor --path godot --quit
+
+      - name: Export debug APK
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+        run: |
+          mkdir -p godot/build
+          godot --headless --path godot --export-debug "Android" godot/build/PRIME_FISHING_UA-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-FISHING-UA-Android-APK
+          path: godot/build/PRIME_FISHING_UA-debug.apk
+          if-no-files-found: error
+          retention-days: 30
