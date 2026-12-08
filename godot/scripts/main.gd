@@ -4,11 +4,11 @@ const GOLD := Color("#e9b949")
 const DARK := Color("#08151b")
 const PANEL := Color("#10252d")
 const LOCATIONS := [
-	{"name":"Річка Горинь","region":"Рівненська область","water":"Річка","fish":"Щука, окунь, судак, лящ, плітка"},
-	{"name":"Озеро Нобель","region":"Рівненська область","water":"Озеро","fish":"Щука, окунь, лин, карась"},
-	{"name":"Озеро Біле","region":"Рівненська область","water":"Озеро","fish":"Окунь, щука, карась, короп"},
-	{"name":"Дніпро — Київське водосховище","region":"Київська область","water":"Водосховище","fish":"Судак, щука, лящ, сом"},
-	{"name":"Озеро Світязь","region":"Волинська область","water":"Озеро","fish":"Окунь, щука, лящ, плітка"}
+	{"name":"Річка Горинь — Олександрія","region":"Рівненська область","water":"Річка","fish":"Щука, окунь, судак, лящ, плітка","lat":50.7430286,"lon":26.4806956,"unlock_level":1},
+	{"name":"Озеро Нобель","region":"Рівненська область","water":"Озеро","fish":"Щука, окунь, лин, карась","lat":51.858966,"lon":25.774908,"unlock_level":2},
+	{"name":"Озеро Біле — Володимирецький район","region":"Рівненська область","water":"Озеро","fish":"Окунь, щука, карась, короп","lat":51.48403,"lon":25.75792,"unlock_level":3},
+	{"name":"Озеро Світязь — район Гряди","region":"Волинська область","water":"Озеро","fish":"Окунь, щука, лящ, плітка","lat":51.514474,"lon":23.888183,"unlock_level":5},
+	{"name":"Дніпро — Київське водосховище","region":"Київська область","water":"Водосховище","fish":"Судак, щука, лящ, сом","lat":50.82,"lon":30.46361,"unlock_level":7}
 ]
 const GEAR := {
 	"Вудки": ["Поплавкова махова","Болонська телескопічна","Фідерне вудилище","Коропове вудилище"],
@@ -26,6 +26,7 @@ var cast_phase := 0
 var inventory_open := false
 var selected_category := "Вудки"
 var catch_count := 0
+var player_level := 1
 var rng := RandomNumberGenerator.new()
 var gear_catalog: Dictionary = {}
 
@@ -355,21 +356,43 @@ func _select_category(category: String) -> void:
 
 func _show_locations() -> void:
 	var popup := AcceptDialog.new()
-	popup.title = "ВОДОЙМИ УКРАЇНИ • ГЕОТОЧКИ"
+	popup.title = "КАРТА ВОДОЙМ УКРАЇНИ • РІВЕНЬ %d" % player_level
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(520, 430)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(420, 300)
-	for item in LOCATIONS:
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	for index in range(LOCATIONS.size()):
+		var item: Dictionary = LOCATIONS[index]
+		var required_level := int(item.get("unlock_level", 1))
+		var unlocked := player_level >= required_level
 		var button := Button.new()
-		button.text = "%s — %s" % [item.name, item.region]
-		button.pressed.connect(_open_location_map.bind(float(item.lat), float(item.lon)))
+		var state_text := "● ВІДКРИТО" if unlocked else "🔒 ЗАКРИТО • рівень %d" % required_level
+		button.text = "%s  |  %s  |  %s" % [state_text, str(item.name), str(item.region)]
+		button.custom_minimum_size = Vector2(490, 54)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.disabled = not unlocked
+		button.tooltip_text = "%s\nРиби: %s\nПотрібен рівень: %d" % [str(item.water), str(item.fish), required_level]
+		if unlocked:
+			button.pressed.connect(_choose_location.bind(index))
 		column.add_child(button)
-	var note := Label.new()
-	note.text = "Натисніть водойму, щоб відкрити її геоточкою на карті. Координати — орієнтири, а не підтверджені місця доступу до берега."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(note)
-	popup.add_child(column)
+	var legend := Label.new()
+	legend.text = "Усі водойми показані одразу. Закриті місця відкриваються автоматично після досягнення потрібного рівня."
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(legend)
+	popup.add_child(scroll)
 	add_child(popup)
 	popup.popup_centered()
+
+func _choose_location(index: int) -> void:
+	if index < 0 or index >= LOCATIONS.size():
+		return
+	var item: Dictionary = LOCATIONS[index]
+	if player_level < int(item.get("unlock_level", 1)):
+		return
+	current_location = index
+	_set_status("Локація: %s" % str(item.name))
+	_open_location_map(float(item.lat), float(item.lon))
 
 func _open_location_map(latitude: float, longitude: float) -> void:
 	var url := "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f" % [latitude, longitude]
