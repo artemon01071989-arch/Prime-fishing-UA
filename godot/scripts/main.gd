@@ -40,6 +40,12 @@ var fight_progress := 0.0
 var line_tension := 0.35
 var coins := 2500
 var catch_records: Array = []
+var owned_gear: Array = []
+var equipped_gear: Dictionary = {}
+var selected_gear_index := -1
+var gear_list: ItemList
+var gear_info: Label
+var fish_length_cm := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -330,6 +336,10 @@ func _on_bite() -> void:
 		var species := _choose_fish()
 		current_fish_name = str(species.get("name", "Окунь"))
 		current_fish_weight = snappedf(rng.randf_range(float(species.get("min_weight_kg", 0.05)), float(species.get("max_weight_kg", 2.2))), 0.01)
+		var min_len := float(species.get("min_length_cm", 8.0))
+		var max_len := float(species.get("max_length_cm", 45.0))
+		var weight_ratio := inverse_lerp(float(species.get("min_weight_kg", 0.05)), float(species.get("max_weight_kg", 2.2)), current_fish_weight)
+		fish_length_cm = snappedf(lerpf(min_len, max_len, clampf(weight_ratio + rng.randf_range(-0.08, 0.08), 0.0, 1.0)), 1.0)
 		cast_button.text = "ПІДСІКТИ!"
 		_set_status("КЛЮЄ! %s • негайно підсікайте!" % current_fish_name)
 		bite_timer.start(2.8)
@@ -371,7 +381,7 @@ func _land_fish() -> void:
 		catch_records.resize(100)
 	_save_profile()
 	cast_button.text = "ЗАКИНУТИ"
-	_set_status("У САДКУ: %s • %.2f кг • +%d монет • рівень %d" % [current_fish_name, current_fish_weight, reward, player_level])
+	_set_status("У САДКУ: %s • %.2f кг / %.0f см • +%d монет • рівень %d" % [current_fish_name, current_fish_weight, fish_length_cm, reward, player_level])
 
 func _reset_fishing(message: String) -> void:
 	fishing_state = "idle"
@@ -384,39 +394,126 @@ func _toggle_inventory() -> void:
 	if is_instance_valid(inventory_panel):
 		inventory_panel.queue_free()
 		inventory_panel = null
+		gear_list = null
+		gear_info = null
 		return
 	inventory_panel = PanelContainer.new()
 	inventory_panel.set_anchors_preset(Control.PRESET_CENTER)
-	inventory_panel.position = Vector2(-230, -190)
-	inventory_panel.custom_minimum_size = Vector2(460, 380)
+	inventory_panel.position = Vector2(-260, -225)
+	inventory_panel.custom_minimum_size = Vector2(520, 450)
 	inventory_panel.add_theme_stylebox_override("panel", _panel_style())
 	get_node("Інтерфейс").add_child(inventory_panel)
 	var column := VBoxContainer.new()
 	inventory_panel.add_child(column)
 	var heading := Label.new()
-	heading.text = "МАГАЗИН СПОРЯДЖЕННЯ"
+	heading.text = "МАГАЗИН ТА МОЄ СПОРЯДЖЕННЯ  •  %d ₴" % coins
 	heading.add_theme_color_override("font_color", GOLD)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
-	var categories := HBoxContainer.new()
+	var categories := HFlowContainer.new()
 	column.add_child(categories)
 	for category in _gear_category_names():
 		var b := Button.new()
 		b.text = category
 		b.pressed.connect(_select_category.bind(category))
 		categories.add_child(b)
-	var list := ItemList.new()
-	list.name = "GearList"
-	list.custom_minimum_size = Vector2(420, 240)
-	for item in _gear_items_for_category(selected_category):
-		var line := "%s  •  %s грн  •  рівень %s" % [str(item.get("name", "Спорядження")), str(item.get("price_uah", 0)), str(item.get("unlock_level", 1))]
-		list.add_item(line)
-		list.set_item_tooltip(list.item_count - 1, str(item.get("description", "")))
-	column.add_child(list)
+	gear_list = ItemList.new()
+	gear_list.name = "GearList"
+	gear_list.custom_minimum_size = Vector2(480, 245)
+	gear_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gear_list.item_selected.connect(_on_gear_selected)
+	column.add_child(gear_list)
+	gear_info = Label.new()
+	gear_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gear_info.custom_minimum_size.y = 42
+	column.add_child(gear_info)
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	var buy := Button.new()
+	buy.text = "КУПИТИ"
+	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buy.pressed.connect(_buy_selected_gear)
+	actions.add_child(buy)
+	var equip := Button.new()
+	equip.text = "ЕКІПІРУВАТИ"
+	equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	equip.pressed.connect(_equip_selected_gear)
+	actions.add_child(equip)
 	var close := Button.new()
-	close.text = "Закрити"
+	close.text = "ЗАКРИТИ"
 	close.pressed.connect(_toggle_inventory)
-	column.add_child(close)
+	actions.add_child(close)
+	_refresh_gear_list()
+
+func _refresh_gear_list() -> void:
+	if not is_instance_valid(gear_list):
+		return
+	gear_list.clear()
+	selected_gear_index = -1
+	var items := _gear_items_for_category(selected_category)
+	for item in items:
+		var item_name := str(item.get("name", "Спорядження"))
+		var price := int(item.get("price_uah", 0))
+		var required := int(item.get("unlock_level", 1))
+		var owned := owned_gear.has(item_name)
+		var equipped := str(equipped_gear.get(str(item.get("class", "")), "")) == item_name
+		var state := " • ВСТАНОВЛЕНО" if equipped else (" • Є" if owned else (" • ЗАКРИТО" if player_level < required else ""))
+		gear_list.add_item("%s  |  %d ₴  |  рів. %d%s" % [item_name, price, required, state])
+		gear_list.set_item_tooltip(gear_list.item_count - 1, str(item.get("description", "")))
+	if is_instance_valid(gear_info):
+		gear_info.text = "Монети: %d ₴. Оберіть предмет, щоб побачити опис і придбати або встановити його." % coins
+
+func _on_gear_selected(index: int) -> void:
+	selected_gear_index = index
+	var items := _gear_items_for_category(selected_category)
+	if index < 0 or index >= items.size():
+		return
+	var item: Dictionary = items[index]
+	var item_name := str(item.get("name", ""))
+	var required := int(item.get("unlock_level", 1))
+	var state := "У вас є цей предмет." if owned_gear.has(item_name) else "Ціна: %d ₴." % int(item.get("price_uah", 0))
+	if player_level < required:
+		state = "Потрібен рівень %d. " % required + state
+	if is_instance_valid(gear_info):
+		gear_info.text = "%s\n%s\n%s" % [item_name, str(item.get("description", "")), state]
+
+func _buy_selected_gear() -> void:
+	var items := _gear_items_for_category(selected_category)
+	if selected_gear_index < 0 or selected_gear_index >= items.size():
+		_set_status("Спочатку оберіть спорядження в каталозі.")
+		return
+	var item: Dictionary = items[selected_gear_index]
+	var item_name := str(item.get("name", ""))
+	var price := int(item.get("price_uah", 0))
+	var required := int(item.get("unlock_level", 1))
+	if owned_gear.has(item_name):
+		_set_status("Цей предмет уже є у вашому інвентарі.")
+	elif player_level < required:
+		_set_status("Для покупки потрібен рівень %d." % required)
+	elif coins < price:
+		_set_status("Недостатньо монет. Потрібно ще %d ₴." % (price - coins))
+	else:
+		coins -= price
+		owned_gear.append(item_name)
+		_save_profile()
+		_set_status("Придбано: %s • залишок %d ₴" % [item_name, coins])
+	_refresh_gear_list()
+
+func _equip_selected_gear() -> void:
+	var items := _gear_items_for_category(selected_category)
+	if selected_gear_index < 0 or selected_gear_index >= items.size():
+		_set_status("Спочатку оберіть предмет.")
+		return
+	var item: Dictionary = items[selected_gear_index]
+	var item_name := str(item.get("name", ""))
+	if not owned_gear.has(item_name):
+		_set_status("Спочатку придбайте цей предмет.")
+		return
+	var gear_class := str(item.get("class", selected_category))
+	equipped_gear[gear_class] = item_name
+	_save_profile()
+	_set_status("Встановлено: %s" % item_name)
+	_refresh_gear_list()
 
 func _load_fish_species() -> void:
 	var path := "res://data/fish_species.json"
@@ -513,7 +610,7 @@ func _load_profile() -> void:
 		catch_count = max(0, int(parsed.get("catch_count", 0)))
 		player_xp = max(0, int(parsed.get("player_xp", 0)))
 		coins = max(0, int(parsed.get("coins", 2500)))
-		catch_records = parsed.get("catch_records", [])
+		catch_records = parsed.get("catch_records", [])\n\t\towned_gear = parsed.get("owned_gear", [])\n\t\tequipped_gear = parsed.get("equipped_gear", {})
 		current_location = clampi(int(parsed.get("current_location", 0)), 0, LOCATIONS.size() - 1)
 
 func _save_profile() -> void:
