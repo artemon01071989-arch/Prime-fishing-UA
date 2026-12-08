@@ -204,11 +204,6 @@
       { id: 'bile', name: 'Озеро Біле (Рівненщина)', x: 150, y: 95, waterColor: '#0e7490', skyTop: '#0369a1', skyBot: '#dbeafe', desc: 'Лісове озеро Рівненського Полісся. Ловля з берега серед соснового лісу.', fish: ['karas', 'lyn', 'okun', 'shchuka', 'lyashch'] },
       { id: 'dnipro', name: 'Річка Дніпро (Київське вдсх.)', x: 315, y: 112, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#bae6fd', desc: 'Головна водна артерія України. Водяться судак, лящ, сом, щука та плітка.', fish: ['pliтка', 'lyashch', 'okun', 'shchuka', 'sudak', 'som'] },
       { id: 'svityaz', name: 'Озеро Світязь (Волинь)', x: 92, y: 88, waterColor: '#0ea5e9', skyTop: '#0284c7', skyBot: '#e0f2fe', desc: 'Найглибше озеро України з кришталевою водою. Славиться вугром, лящем та лином.', fish: ['lyn', 'okun', 'lyashch', 'vugor', 'shchuka'] },
-      { id: 'dnister', name: 'Дністровський каньйон', x: 145, y: 195, waterColor: '#0d9488', skyTop: '#1d4ed8', skyBot: '#fde68a', desc: 'Мальовничі скелясті береги. Тут ловляться головень, марена, судак та жерех.', fish: ['goloven', 'sudak', 'lyashch', 'som'] },
-      { id: 'synevyr', name: 'Озеро Синевир (Карпати)', x: 88, y: 185, waterColor: '#0369a1', skyTop: '#1e3a8a', skyBot: '#93c5fd', desc: 'Морське Око Карпат. Холодна гірська вода, де мешкає струмкова форель та харіус.', fish: ['forel', 'goloven', 'okun'] },
-      { id: 'bug', name: 'Південний Буг (Мигія)', x: 235, y: 225, waterColor: '#0891b2', skyTop: '#0284c7', skyBot: '#fef08a', desc: 'Гранітні пороги та швидка течія. Ідеальне місце для лову головня, щуки та сома.', fish: ['goloven', 'shchuka', 'okun', 'som'] },
-      { id: 'desna', name: 'Річка Десна (Чернігівщина)', x: 355, y: 72, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#dbeafe', desc: 'Зачарована Десна з чистими плесами. Водяться лящ, стерлядь, щука та в’язь.', fish: ['pliтка', 'lyashch', 'shchuka', 'sudak'] },
-      { id: 'poltava', name: 'Ставок «Козацький» (Полтавщина)', x: 385, y: 155, waterColor: '#15803d', skyTop: '#0284c7', skyBot: '#fef9c3', desc: 'Затишний український ставок із очеретом. Повно карася, коропа, лина та білого амура.', fish: ['karas', 'korop', 'lyn', 'amur'] }
     ];
 
     // Види риб України
@@ -230,9 +225,9 @@
 
     // Снасті та наживки
     const GEAR_ITEMS = [
-      { id: 'rod_bamboo', type: 'rod', name: 'Вудка «Ліщина» (4м)', maxKg: 4.0, price: 0, desc: 'Класична легка поплавкова вудка для карася та плітки.' },
+      { id: 'rod_bamboo', type: 'rod', name: 'Вудка «Ліщина» (4м)', maxKg: 4.0, price: 0, desc: 'Поплавкова вудка для карася, ляща, лина та плітки. Не призначена для полювання на щуку.' },
       { id: 'rod_feeder', type: 'rod', name: 'Фідер «Дніпро-Про»', maxKg: 15.0, price: 450, desc: 'Потужне донне вудилище для коропа, ляща та амура.' },
-      { id: 'rod_spin', type: 'rod', name: 'Спінінг «Козак-Трофей»', maxKg: 45.0, price: 1200, desc: 'Надміцний карбоновий бланк для велетенського сома та щуки.' },
+      { id: 'rod_spin', type: 'rod', name: 'Спінінг «Козак-Трофей»', maxKg: 45.0, price: 1200, desc: 'Спінінг для хижої риби: щуки, судака, окуня, головня та форелі. Працює зі штучними приманками.' },
       { id: 'worm', type: 'bait', name: 'Черв’як гнойовий', price: 0, desc: 'Універсальна наживка на мирну та хижу рибу.' },
       { id: 'maggot', type: 'bait', name: 'Опариш білий', price: 60, desc: 'Чудово приваблює плітку, ляща, лина та форель.' },
       { id: 'corn', type: 'bait', name: 'Кукурудза солодка', price: 90, desc: 'Улюблені ласощі коропа, карася та білого амура.' },
@@ -300,6 +295,17 @@
       const tensBox = document.getElementById('tension-container');
 
       if (phase === 'idle') {
+        const artificialLures = ['spinner', 'wobbler', 'silicone'];
+        const usingArtificialLure = artificialLures.includes(state.baitId);
+        const usingSpinningRod = state.rodId === 'rod_spin';
+        if (usingArtificialLure && !usingSpinningRod) {
+          banner.textContent = 'Для блешні, воблера або силікону спочатку обери спінінг у магазині.';
+          return;
+        }
+        if (usingSpinningRod && !usingArtificialLure) {
+          banner.textContent = 'Для спінінга обери штучну приманку: блешню, воблер або силікон.';
+          return;
+        }
         phase = 'waiting';
         bobber.x = 0.42 + Math.random() * 0.16;
         bobber.z = 0.35 + Math.random() * 0.2;
@@ -333,12 +339,30 @@
       } else if (phase === 'bite') {
         // Підсікання!
         const loc = LOCATIONS.find(l => l.id === state.locId);
-        const candidates = loc.fish.map(k => ({ key: k, ...FISH_SPECIES[k] }));
-        const matched = candidates.filter(f => f.bait.includes(state.baitId));
-        const pool = matched.length ? matched : candidates;
+        const candidates = loc.fish.map(k => ({ key: k, ...FISH_SPECIES[k] })).filter(f => FISH_SPECIES[f.key]);
+        const spinningLures = ['spinner', 'wobbler', 'silicone'];
+        const predatorFish = ['shchuka', 'sudak', 'okun', 'goloven', 'forel', 'som'];
+        const isSpinning = state.rodId === 'rod_spin';
+        // Спінінг зі штучною приманкою — цілеспрямовано на хижака.
+        // Поплавкова вудка та фідер — на мирну рибу.
+        const styleCandidates = candidates.filter(f => {
+          const predator = predatorFish.includes(f.key);
+          if (isSpinning) return predator && spinningLures.includes(state.baitId);
+          return !predator || (f.key === 'okun' && state.baitId === 'worm');
+        });
+        const matched = styleCandidates.filter(f => f.bait.includes(state.baitId));
+        const pool = matched.length ? matched : styleCandidates;
+        if (!pool.length) {
+          phase = 'idle';
+          tensBox.style.display = 'none';
+          btn.textContent = '🎣 ЗАКИНУТИ';
+          banner.textContent = 'Для цієї водойми потрібна інша наживка або снасть.';
+          return;
+        }
         const chosen = pool[Math.floor(Math.random() * pool.length)];
         const weight = +(chosen.minW + Math.random() * (chosen.maxW - chosen.minW)).toFixed(2);
-        const length = Math.min(220, Math.round(15 + Math.sqrt(weight) * 18 + Math.random() * 12));\n        currentFish = { ...chosen, weight, length, price: Math.round(weight * chosen.priceKg) };
+        const length = Math.min(220, Math.round(15 + Math.sqrt(weight) * 18 + Math.random() * 12));
+        currentFish = { ...chosen, weight, length, price: Math.round(weight * chosen.priceKg) };
 
         phase = 'reeling';
         tension = 0.35;
