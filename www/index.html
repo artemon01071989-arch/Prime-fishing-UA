@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0057B7" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Риболовля України 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Segoe UI', Roboto, sans-serif; overflow: hidden; background: #0a192f; color: #fff; }
+    #game-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    
+    /* Український орнамент зверху */
+    .vyshyvanka-border {
+      position: fixed; top: 0; left: 0; right: 0; height: 8px; z-index: 20;
+      background: repeating-linear-gradient(90deg, #0057B7 0 12px, #FFD700 12px 24px, #d90429 24px 30px, #FFD700 30px 42px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+
+    /* Верхня панель */
+    .hud-top {
+      position: fixed; top: 14px; left: 12px; right: 12px; z-index: 15;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(10, 25, 47, 0.85); border: 2px solid #FFD700;
+      border-radius: 14px; padding: 6px 12px; font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; gap: 6px; backdrop-filter: blur(6px);
+    }
+    .badge-blue { border-color: #3b82f6; }
+    .btn-nav {
+      background: linear-gradient(135deg, #0057B7, #003d82); color: #FFD700;
+      border: 2px solid #FFD700; border-radius: 12px; padding: 8px 14px;
+      font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .btn-nav:active { transform: scale(0.95); }
+
+    /* Центральні повідомлення */
+    #status-banner {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 15;
+      background: rgba(0, 87, 183, 0.9); border: 2px solid #FFD700; border-radius: 20px;
+      padding: 8px 20px; font-size: 15px; font-weight: 700; text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5); transition: all 0.25s;
+    }
+
+    /* Індикатор клювання та натягу */
+    #tension-container {
+      position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); z-index: 15;
+      width: min(320px, 85vw); background: rgba(10,25,47,0.9); border: 2px solid #FFD700;
+      border-radius: 12px; padding: 8px; display: none;
+    }
+    .bar-bg { width: 100%; height: 14px; background: #1e293b; border-radius: 8px; overflow: hidden; margin-top: 4px; }
+    #tension-fill { height: 100%; width: 30%; background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); transition: width 0.08s; }
+
+    /* Нижня панель керування */
+    .hud-bottom {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 15;
+      display: flex; gap: 12px; align-items: center;
+    }
+    .action-btn {
+      background: linear-gradient(180deg, #FFD700, #eab308); color: #0a192f;
+      border: 3px solid #0057B7; border-radius: 50px; padding: 14px 28px;
+      font-size: 17px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      min-width: 170px; text-transform: uppercase;
+    }
+    .action-btn:active { transform: scale(0.95); }
+
+    /* Модальні вікна */
+    .modal {
+      position: fixed; inset: 0; z-index: 30; background: rgba(5, 15, 30, 0.92);
+      display: none; flex-direction: column; padding: 20px; overflow-y: auto;
+    }
+    .modal.active { display: flex; }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 2px solid #FFD700; padding-bottom: 12px; margin-bottom: 16px;
+    }
+    .modal-title { font-size: 20px; font-weight: 900; color: #FFD700; }
+    .close-btn { background: #ef4444; color: #fff; border: none; border-radius: 10px; padding: 6px 14px; font-weight: 800; cursor: pointer; }
+    
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .card {
+      background: rgba(255,255,255,0.07); border: 1.5px solid rgba(255,215,0,0.4);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .card.selected { border-color: #22c55e; background: rgba(34, 197, 94, 0.15); }
+    .card h3 { color: #FFD700; font-size: 16px; }
+    .card p { font-size: 13px; color: #cbd5e1; line-height: 1.4; }
+    .card button {
+      margin-top: auto; padding: 8px; border-radius: 8px; border: none;
+      background: #0057B7; color: #fff; font-weight: 700; cursor: pointer;
+    }
+    .card button.owned { background: #16a34a; }
+
+    /* Карта України SVG */
+    #ukraine-map-wrap {
+      width: 100%; max-width: 680px; margin: 0 auto 16px;
+      background: rgba(0, 87, 183, 0.2); border: 2px solid #FFD700; border-radius: 16px; padding: 10px;
+    }
+    svg { width: 100%; height: auto; display: block; }
+    .spot-dot { cursor: pointer; transition: transform 0.2s; }
+    .spot-dot:hover { transform: scale(1.2); }
+
+    /* Спливаюче вікно улову */
+    #catch-popup {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 40;
+      background: linear-gradient(160deg, #0057B7, #0a192f); border: 3px solid #FFD700;
+      border-radius: 20px; padding: 22px; width: min(340px, 90vw); text-align: center;
+      display: none; box-shadow: 0 12px 40px rgba(0,0,0,0.8);
+    }
+  </style>
+</head>
+<body>
+  <div class="vyshyvanka-border"></div>
+
+  <div class="hud-top">
+    <div class="badge">🔱 <span id="loc-name">Дніпро (Київське вдсх.)</span></div>
+    <div class="badge badge-blue">💰 <span id="money">250</span> грн</div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn-nav" onclick="openModal('map-modal')">🗺️ Карта</button>
+      <button class="btn-nav" onclick="openModal('shop-modal')">🎒 Снасті</button>
+      <button class="btn-nav" onclick="openModal('keepnet-modal')">🐟 Садок (<span id="fish-count">0</span>)</button>
+    </div>
+  </div>
+
+  <div id="status-banner">Натисніть «ЗАКИНУТИ», щоб почати риболовлю</div>
+
+  <div id="tension-container">
+    <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700;">
+      <span>Натяг волосіні</span>
+      <span id="dist-label">Дистанція: 18 м</span>
+    </div>
+    <div class="bar-bg"><div id="tension-fill"></div></div>
+  </div>
+
+  <div class="hud-bottom">
+    <button id="main-action-btn" class="action-btn" onclick="handleMainAction()">🎣 ЗАКИНУТИ</button>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Модальне вікно Карти України -->
+  <div id="map-modal" class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🇺🇦 Водойми України</div>
+      <button class="close-btn" onclick="closeModals()">✕ Закрити</button>
+    </div>
+    <div id="ukraine-map-wrap">
+      <svg viewBox="0 0 600 380">
+        <!-- Контур України -->
+        <path d="M85,95 L165,75 L255,40 L345,35 L435,65 L525,115 L560,175 L515,235 L435,260 L375,315 L340,350 L290,320 L265,270 L185,260 L115,245 L55,205 L40,145 Z"
+              fill="#0057B7" fill-opacity="0.45" stroke="#FFD700" stroke-width="3" />
+        <!-- Дніпро -->
+        <path d="M310,45 Q325,120 355,175 T325,295" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+        <!-- Дністер -->
+        <path d="M95,185 Q165,215 235,265" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+        <!-- Південний Буг -->
+        <path d="M165,165 Q215,215 260,275" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+        <!-- Десна -->
+        <path d="M385,45 Q350,85 315,110" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+        <g id="map-pins"></g>
+      </svg>
+    </div>
+    <div id="locations-grid" class="grid"></div>
+  </div>
+
+  <!-- Модальне вікно Снастей -->
+  <div id="shop-modal" class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🎒 Крамниця снастей та наживок</div>
+      <button class="close-btn" onclick="closeModals()">✕ Закрити</button>
+    </div>
+    <div id="shop-grid" class="grid"></div>
+  </div>
+
+  <!-- Модальне вікно Садка -->
+  <div id="keepnet-modal" class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🐟 Садок та трофеї України</div>
+      <button class="close-btn" onclick="closeModals()">✕ Закрити</button>
+    </div>
+    <div style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+      <span>Загальна вага улову: <b id="total-weight">0.00</b> кг</span>
+      <button class="btn-nav" onclick="sellAllFish()">💰 Продати весь улов</button>
+    </div>
+    <div id="keepnet-grid" class="grid"></div>
+  </div>
+
+  <!-- Вікно улову -->
+  <div id="catch-popup">
+    <div style="font-size:38px; margin-bottom:6px;">🐟</div>
+    <h2 id="catch-name" style="color:#FFD700; margin-bottom:6px;">Короп дзеркальний</h2>
+    <p id="catch-details" style="font-size:15px; margin-bottom:14px;">Вага: 3.45 кг • Ціна: 140 грн</p>
+    <button class="action-btn" style="padding:10px 22px; font-size:15px;" onclick="closeCatchPopup()">У садок!</button>
+  </div>
+
+  <!-- Локальний вбудований 3D рушій (працює 100% офлайн без CDN) -->
+  <script>
+    // Дані локацій України
+    const LOCATIONS = [
+      { id: 'horyn', name: 'Річка Горинь (Рівненщина)', x: 165, y: 112, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#bae6fd', desc: 'Стартова водойма PRIME FISHING UA. Поліські плеса, перекати й заплави Рівненщини.', fish: ['karas', 'korop', 'okun', 'shchuka', 'lyashch', 'som'] },
+      { id: 'nobel', name: 'Озеро Нобель (Рівненщина)', x: 135, y: 78, waterColor: '#0ea5e9', skyTop: '#0284c7', skyBot: '#e0f2fe', desc: 'Поліське озеро з тихими затоками та різноманітною рибою.', fish: ['karas', 'korop', 'lyn', 'lyashch', 'shchuka', 'okun'] },
+      { id: 'bile', name: 'Озеро Біле (Рівненщина)', x: 150, y: 95, waterColor: '#0e7490', skyTop: '#0369a1', skyBot: '#dbeafe', desc: 'Лісове озеро Рівненського Полісся. Ловля з берега серед соснового лісу.', fish: ['karas', 'lyn', 'okun', 'shchuka', 'lyashch'] },
+      { id: 'dnipro', name: 'Річка Дніпро (Київське вдсх.)', x: 315, y: 112, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#bae6fd', desc: 'Головна водна артерія України. Водяться судак, лящ, сом, щука та плітка.', fish: ['pliтка', 'lyashch', 'okun', 'shchuka', 'sudak', 'som'] },
+      { id: 'svityaz', name: 'Озеро Світязь (Волинь)', x: 92, y: 88, waterColor: '#0ea5e9', skyTop: '#0284c7', skyBot: '#e0f2fe', desc: 'Найглибше озеро України з кришталевою водою. Славиться вугром, лящем та лином.', fish: ['lyn', 'okun', 'lyashch', 'vugor', 'shchuka'] },
+      { id: 'dnister', name: 'Дністровський каньйон', x: 145, y: 195, waterColor: '#0d9488', skyTop: '#1d4ed8', skyBot: '#fde68a', desc: 'Мальовничі скелясті береги. Тут ловляться головень, марена, судак та жерех.', fish: ['goloven', 'sudak', 'lyashch', 'som'] },
+      { id: 'synevyr', name: 'Озеро Синевир (Карпати)', x: 88, y: 185, waterColor: '#0369a1', skyTop: '#1e3a8a', skyBot: '#93c5fd', desc: 'Морське Око Карпат. Холодна гірська вода, де мешкає струмкова форель та харіус.', fish: ['forel', 'goloven', 'okun'] },
+      { id: 'bug', name: 'Південний Буг (Мигія)', x: 235, y: 225, waterColor: '#0891b2', skyTop: '#0284c7', skyBot: '#fef08a', desc: 'Гранітні пороги та швидка течія. Ідеальне місце для лову головня, щуки та сома.', fish: ['goloven', 'shchuka', 'okun', 'som'] },
+      { id: 'desna', name: 'Річка Десна (Чернігівщина)', x: 355, y: 72, waterColor: '#0284c7', skyTop: '#0369a1', skyBot: '#dbeafe', desc: 'Зачарована Десна з чистими плесами. Водяться лящ, стерлядь, щука та в’язь.', fish: ['pliтка', 'lyashch', 'shchuka', 'sudak'] },
+      { id: 'poltava', name: 'Ставок «Козацький» (Полтавщина)', x: 385, y: 155, waterColor: '#15803d', skyTop: '#0284c7', skyBot: '#fef9c3', desc: 'Затишний український ставок із очеретом. Повно карася, коропа, лина та білого амура.', fish: ['karas', 'korop', 'lyn', 'amur'] }
+    ];
+
+    // Види риб України
+    const FISH_SPECIES = {
+      karas:   { name: 'Карась сріблястий', minW: 0.25, maxW: 1.8, priceKg: 45, bait: ['worm', 'corn', 'makukha'], power: 1.0 },
+      pliтка:  { name: 'Плітка (Тараня)', minW: 0.15, maxW: 0.9, priceKg: 40, bait: ['worm', 'maggot'], power: 0.8 },
+      okun:    { name: 'Окунь річковий', minW: 0.2, maxW: 1.6, priceKg: 55, bait: ['worm', 'spinner', 'silicone'], power: 1.2 },
+      lyn:     { name: 'Лин золотистий', minW: 0.4, maxW: 2.8, priceKg: 75, bait: ['worm', 'maggot', 'corn'], power: 1.5 },
+      lyashch: { name: 'Лящ дніпровський', minW: 0.6, maxW: 4.5, priceKg: 65, bait: ['worm', 'maggot', 'makukha'], power: 1.6 },
+      goloven: { name: 'Головень', minW: 0.5, maxW: 3.4, priceKg: 80, bait: ['spinner', 'wobbler', 'corn'], power: 1.9 },
+      forel:   { name: 'Форель карпатська', minW: 0.4, maxW: 2.6, priceKg: 160, bait: ['spinner', 'wobbler', 'maggot'], power: 2.2 },
+      korop:   { name: 'Короп дзеркальний', minW: 1.2, maxW: 14.5, priceKg: 85, bait: ['corn', 'makukha', 'worm'], power: 2.6 },
+      amur:    { name: 'Білий амур', minW: 1.5, maxW: 16.0, priceKg: 90, bait: ['corn', 'makukha'], power: 2.8 },
+      shchuka: { name: 'Щука звичайна', minW: 1.0, maxW: 11.5, priceKg: 95, bait: ['spinner', 'wobbler', 'silicone'], power: 2.5 },
+      sudak:   { name: 'Судак', minW: 0.9, maxW: 8.5, priceKg: 110, bait: ['silicone', 'wobbler', 'spinner'], power: 2.3 },
+      vugor:   { name: 'Вугор світязький', minW: 0.8, maxW: 3.5, priceKg: 190, bait: ['worm', 'maggot'], power: 2.1 },
+      som:     { name: 'Сом європейський', minW: 4.0, maxW: 38.0, priceKg: 105, bait: ['worm', 'silicone', 'wobbler'], power: 3.8 }
+    };
+
+    // Снасті та наживки
+    const GEAR_ITEMS = [
+      { id: 'rod_bamboo', type: 'rod', name: 'Вудка «Ліщина» (4м)', maxKg: 4.0, price: 0, desc: 'Класична легка поплавкова вудка для карася та плітки.' },
+      { id: 'rod_feeder', type: 'rod', name: 'Фідер «Дніпро-Про»', maxKg: 15.0, price: 450, desc: 'Потужне донне вудилище для коропа, ляща та амура.' },
+      { id: 'rod_spin', type: 'rod', name: 'Спінінг «Козак-Трофей»', maxKg: 45.0, price: 1200, desc: 'Надміцний карбоновий бланк для велетенського сома та щуки.' },
+      { id: 'worm', type: 'bait', name: 'Черв’як гнойовий', price: 0, desc: 'Універсальна наживка на мирну та хижу рибу.' },
+      { id: 'maggot', type: 'bait', name: 'Опариш білий', price: 60, desc: 'Чудово приваблює плітку, ляща, лина та форель.' },
+      { id: 'corn', type: 'bait', name: 'Кукурудза солодка', price: 90, desc: 'Улюблені ласощі коропа, карася та білого амура.' },
+      { id: 'makukha', type: 'bait', name: 'Макуха соняшникова', price: 140, desc: 'Традиційна українська приманка на великого коропа й ляща.' },
+      { id: 'spinner', type: 'bait', name: 'Блешня «Оберталка»', price: 220, desc: 'Для полювання на окуня, щуку, головня та форель.' },
+      { id: 'silicone', type: 'bait', name: 'Силікон «Віброхвіст»', price: 320, desc: 'Джигова приманка на судака, щуку та сома.' },
+      { id: 'wobbler', type: 'bait', name: 'Воблер «Січовик»', price: 480, desc: 'Глибоководний воблер для трофейних хижаків.' }
+    ];
+
+    // Стан гравця
+    let state = JSON.parse(localStorage.getItem('ua_fish_3d_save') || 'null') || {
+      money: 250,
+      locId: 'horyn',
+      rodId: 'rod_bamboo',
+      baitId: 'worm',
+      owned: ['rod_bamboo', 'worm'],
+      keepnet: []
+    };
+
+    function saveState() {
+      localStorage.setItem('ua_fish_3d_save', JSON.stringify(state));
+      updateHUD();
+    }
+
+    // Аудіо синтезатор (Web Audio API - працює повністю офлайн)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function playTone(freq, type, dur, vol = 0.15) {
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch(e) {}
+    }
+
+    // 3D Сцена (Псевдо-3D перспектива на Canvas для 100% автономності в одному файлі)
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Логіка риболовлі
+    let phase = 'idle'; // idle | waiting | bite | reeling
+    let bobber = { x: 0.5, z: 0.45, dip: 0 };
+    let tension = 0.25;
+    let distance = 22;
+    let currentFish = null;
+    let biteTimer = null;
+    let t = 0;
+
+    function handleMainAction() {
+      const btn = document.getElementById('main-action-btn');
+      const banner = document.getElementById('status-banner');
+      const tensBox = document.getElementById('tension-container');
+
+      if (phase === 'idle') {
+        phase = 'waiting';
+        bobber.x = 0.42 + Math.random() * 0.16;
+        bobber.z = 0.35 + Math.random() * 0.2;
+        distance = Math.round(14 + bobber.z * 25);
+        btn.textContent = '⏳ ВИТЯГНУТИ';
+        banner.textContent = 'Поплавець на воді... Чекаємо на клювання!';
+        playTone(320, 'sine', 0.25);
+
+        const waitMs = 2000 + Math.random() * 3500;
+        biteTimer = setTimeout(() => {
+          if (phase !== 'waiting') return;
+          phase = 'bite';
+          banner.textContent = '🔥 КЛЮЄ! ПІДСІКАЙ!';
+          btn.textContent = '⚡ ПІДСІКТИ!';
+          playTone(680, 'triangle', 0.3, 0.25);
+          setTimeout(() => {
+            if (phase === 'bite') {
+              phase = 'idle';
+              banner.textContent = 'Риба зірвала наживку! Спробуйте ще раз.';
+              btn.textContent = '🎣 ЗАКИНУТИ';
+            }
+          }, 2600);
+        }, waitMs);
+
+      } else if (phase === 'waiting') {
+        clearTimeout(biteTimer);
+        phase = 'idle';
+        btn.textContent = '🎣 ЗАКИНУТИ';
+        banner.textContent = 'Снасть вимотано. Готові до нового закиду.';
+
+      } else if (phase === 'bite') {
+        // Підсікання!
+        const loc = LOCATIONS.find(l => l.id === state.locId);
+        const candidates = loc.fish.map(k => ({ key: k, ...FISH_SPECIES[k] }));
+        const matched = candidates.filter(f => f.bait.includes(state.baitId));
+        const pool = matched.length ? matched : candidates;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const weight = +(chosen.minW + Math.random() * (chosen.maxW - chosen.minW)).toFixed(2);
+        const length = Math.min(220, Math.round(15 + Math.sqrt(weight) * 18 + Math.random() * 12));\n        currentFish = { ...chosen, weight, length, price: Math.round(weight * chosen.priceKg) };
+
+        phase = 'reeling';
+        tension = 0.35;
+        tensBox.style.display = 'block';
+        btn.textContent = '🔄 ТЯГНУТИ!';
+        banner.textContent = `На гачку: ${currentFish.name}! Натискайте «ТЯГНУТИ»!`;
+        playTone(520, 'sawtooth', 0.2);
+
+      } else if (phase === 'reeling') {
+        const rod = GEAR_ITEMS.find(g => g.id === state.rodId);
+        const strain = (currentFish.weight / rod.maxKg) * 0.28 + 0.14;
+        tension = Math.min(1.05, tension + strain);
+        distance = Math.max(0, distance - (2.2 + rod.maxKg * 0.08));
+        playTone(400 + tension * 300, 'square', 0.08, 0.1);
+
+        if (tension >= 1.0) {
+          phase = 'idle';
+          tensBox.style.display = 'none';
+          btn.textContent = '🎣 ЗАКИНУТИ';
+          banner.textContent = `💥 Обрив волосіні! ${currentFish.name} (${currentFish.weight} кг) виявився засильним для вудки.`;
+          playTone(140, 'sawtooth', 0.45);
+          currentFish = null;
+        } else if (distance <= 0) {
+          // Улов!
+          phase = 'idle';
+          tensBox.style.display = 'none';
+          btn.textContent = '🎣 ЗАКИНУТИ';
+          banner.textContent = `🏆 Впіймано: ${currentFish.name} (${currentFish.weight} кг)!`;
+          state.keepnet.push({ name: currentFish.name, weight: currentFish.weight, length: currentFish.length, price: currentFish.price, loc: LOCATIONS.find(l => l.id === state.locId).name });
+          saveState();
+          document.getElementById('catch-name').textContent = currentFish.name;
+          document.getElementById('catch-details').textContent = `Вага: ${currentFish.weight} кг • Довжина: ${currentFish.length} см • Вартість: ${currentFish.price} грн`;
+          document.getElementById('catch-popup').style.display = 'block';
+          playTone(587, 'sine', 0.15);
+          setTimeout(() => playTone(880, 'sine', 0.3), 140);
+          currentFish = null;
+        }
+      }
+    }
+
+    function closeCatchPopup() {
+      document.getElementById('catch-popup').style.display = 'none';
+    }
+
+    // Ігровий цикл рендерингу 3D-перспективи
+    function loop() {
+      t += 0.03;
+      const loc = LOCATIONS.find(l => l.id === state.locId);
+      const horizon = H * 0.36;
+
+      // Небо
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+      skyGrad.addColorStop(0, loc.skyTop);
+      skyGrad.addColorStop(1, loc.skyBot);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, horizon);
+
+      // Сонце
+      ctx.fillStyle = '#FFD700';
+      ctx.beginPath();
+      ctx.arc(W * 0.78, horizon * 0.35, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Дальній берег (гори / пагорби / ліс)
+      ctx.fillStyle = loc.id === 'synevyr' ? '#1e3a5f' : '#166534';
+      ctx.beginPath();
+      ctx.moveTo(0, horizon);
+      for (let x = 0; x <= W; x += 40) {
+        const hill = loc.id === 'synevyr' ? Math.sin(x * 0.008) * 45 + 35 : Math.sin(x * 0.012 + 1) * 16 + 14;
+        ctx.lineTo(x, horizon - hill);
+      }
+      ctx.lineTo(W, horizon);
+      ctx.fill();
+
+      // Водна гладь з 3D хвилями
+      const waterGrad = ctx.createLinearGradient(0, horizon, 0, H);
+      waterGrad.addColorStop(0, loc.waterColor);
+      waterGrad.addColorStop(1, '#082f49');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, horizon, W, H - horizon);
+
+      // Відблиски хвиль
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      for (let i = 0; i < 18; i++) {
+        const y = horizon + Math.pow(i / 18, 1.6) * (H - horizon);
+        const waveShift = Math.sin(t + i) * 20;
+        ctx.lineWidth = 1 + (i / 18) * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.15 + waveShift, y);
+        ctx.lineTo(W * 0.85 - waveShift, y);
+        ctx.stroke();
+      }
+
+      // Очерет на передньому плані
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 9; i++) {
+        const rx = 20 + i * 24;
+        const sway = Math.sin(t * 1.4 + i) * 8;
+        ctx.beginPath();
+        ctx.moveTo(rx, H);
+        ctx.quadraticCurveTo(rx + sway, H - 70, rx + sway * 1.6, H - 130 - (i % 3) * 20);
+        ctx.stroke();
+      }
+
+      // Вудка в руках (3D перспектива знизу справа)
+      const rodTipX = W * 0.56 + Math.sin(t * 1.5) * 6;
+      const rodTipY = H * 0.54 + (phase === 'reeling' ? Math.sin(t * 14) * 14 : 0);
+      ctx.strokeStyle = state.rodId === 'rod_spin' ? '#0057B7' : (state.rodId === 'rod_feeder' ? '#d97706' : '#a16207');
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.82, H + 10);
+      ctx.quadraticCurveTo(W * 0.68, H * 0.72, rodTipX, rodTipY);
+      ctx.stroke();
+
+      // Поплавець та волосінь
+      if (phase !== 'idle') {
+        const bx = W * bobber.x;
+        const by = horizon + (H - horizon) * (phase === 'reeling' ? (distance / 40) * 0.65 + 0.12 : bobber.z);
+        const bobOffset = phase === 'bite' ? Math.sin(t * 25) * 9 : Math.sin(t * 3) * 2.5;
+
+        // Волосінь
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(rodTipX, rodTipY);
+        ctx.quadraticCurveTo((rodTipX + bx) * 0.5, (rodTipY + by) * 0.5 + 18, bx, by + bobOffset);
+        ctx.stroke();
+
+        // Кола на воді при клюванні
+        if (phase === 'bite') {
+          ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+          ctx.beginPath();
+          ctx.ellipse(bx, by + 4, 18 + Math.sin(t * 12) * 6, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Патріотичний синьо-жовтий поплавець
+        ctx.fillStyle = '#0057B7';
+        ctx.beginPath();
+        ctx.arc(bx, by + bobOffset, 6, 0, Math.PI, false);
+        ctx.fill();
+        ctx.fillStyle = '#FFD700';
+        ctx.beginPath();
+        ctx.arc(bx, by + bobOffset, 6, Math.PI, Math.PI * 2, false);
+        ctx.fill();
+      }
+
+      // Послаблення натягу при виважуванні
+      if (phase === 'reeling') {
+        tension = Math.max(0.12, tension - 0.0055);
+        document.getElementById('tension-fill').style.width = `${Math.min(100, tension * 100)}%`;
+        document.getElementById('dist-label').textContent = `Дистанція: ${Math.ceil(distance)} м`;
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // UI Оновлення та модальні вікна
+    function updateHUD() {
+      const loc = LOCATIONS.find(l => l.id === state.locId);
+      document.getElementById('loc-name').textContent = loc.name;
+      document.getElementById('money').textContent = state.money;
+      document.getElementById('fish-count').textContent = state.keepnet.length;
+    }
+
+    function openModal(id) {
+      closeModals();
+      document.getElementById(id).classList.add('active');
+      if (id === 'map-modal') renderMap();
+      if (id === 'shop-modal') renderShop();
+      if (id === 'keepnet-modal') renderKeepnet();
+    }
+    function closeModals() {
+      document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+    }
+
+    function renderMap() {
+      const pins = document.getElementById('map-pins');
+      const grid = document.getElementById('locations-grid');
+      pins.innerHTML = ''; grid.innerHTML = '';
+
+      LOCATIONS.forEach(loc => {
+        const active = loc.id === state.locId;
+        pins.innerHTML += `
+          <g class="spot-dot" onclick="selectLocation('${loc.id}')">
+            <circle cx="${loc.x}" cy="${loc.y}" r="${active ? 9 : 6}" fill="${active ? '#22c55e' : '#FFD700'}" stroke="#0a192f" stroke-width="2"/>
+            <text x="${loc.x + 10}" y="${loc.y + 4}" fill="#fff" font-size="11" font-weight="bold">${loc.name.split(' ')[1] || loc.name}</text>
+          </g>`;
+
+        grid.innerHTML += `
+          <div class="card ${active ? 'selected' : ''}">
+            <h3>${loc.name}</h3>
+            <p>${loc.desc}</p>
+            <p><b>Риба:</b> ${loc.fish.map(f => FISH_SPECIES[f].name).join(', ')}</p>
+            <button class="${active ? 'owned' : ''}" onclick="selectLocation('${loc.id}')">
+              ${active ? '✓ Ви зараз тут' : 'Вирушити на водойму'}
+            </button>
+          </div>`;
+      });
+    }
+
+    function selectLocation(id) {
+      state.locId = id;
+      saveState();
+      closeModals();
+      document.getElementById('status-banner').textContent = `Ви прибули на локацію: ${LOCATIONS.find(l => l.id === id).name}`;
+    }
+
+    function renderShop() {
+      const grid = document.getElementById('shop-grid');
+      grid.innerHTML = '';
+      GEAR_ITEMS.forEach(item => {
+        const owned = state.owned.includes(item.id);
+        const equipped = state.rodId === item.id || state.baitId === item.id;
+        grid.innerHTML += `
+          <div class="card ${equipped ? 'selected' : ''}">
+            <h3>${item.type === 'rod' ? '🎣' : '🪱'} ${item.name}</h3>
+            <p>${item.desc}</p>
+            ${item.maxKg ? `<p><b>Тест вудки:</b> до ${item.maxKg} кг</p>` : ''}
+            <button class="${owned ? 'owned' : ''}" onclick="buyOrEquip('${item.id}')">
+              ${equipped ? '✓ Обрано' : (owned ? 'Обрати' : `Купити за ${item.price} грн`)}
+            </button>
+          </div>`;
+      });
+    }
+
+    function buyOrEquip(id) {
+      const item = GEAR_ITEMS.find(g => g.id === id);
+      if (!state.owned.includes(id)) {
+        if (state.money < item.price) return alert('Недостатньо гривень! Продайте рибу з садка.');
+        state.money -= item.price;
+        state.owned.push(id);
+      }
+      if (item.type === 'rod') state.rodId = id;
+      else state.baitId = id;
+      saveState();
+      renderShop();
+    }
+
+    function renderKeepnet() {
+      const grid = document.getElementById('keepnet-grid');
+      grid.innerHTML = '';
+      let sumW = 0;
+      state.keepnet.forEach(f => {
+        sumW += f.weight;
+        grid.innerHTML += `
+          <div class="card">
+            <h3>🐟 ${f.name}</h3>
+            <p>Вага: <b>${f.weight} кг</b> • Довжина: <b>${f.length || '—'} см</b> • Ціна: <b>${f.price} грн</b></p>
+            <p>Водойма: ${f.loc}</p>
+          </div>`;
+      });
+      document.getElementById('total-weight').textContent = sumW.toFixed(2);
+    }
+
+    function sellAllFish() {
+      if (!state.keepnet.length) return;
+      const earned = state.keepnet.reduce((acc, f) => acc + f.price, 0);
+      state.money += earned;
+      state.keepnet = [];
+      saveState();
+      renderKeepnet();
+      alert(`Весь улов продано за ${earned} грн!`);
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    updateHUD();
+    loop();
+  </script>
+</body>
+</html>
