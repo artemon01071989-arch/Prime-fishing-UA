@@ -1,0 +1,99 @@
+{
+  "type": "FeatureCollection",
+  "name": "PRIME FISHING UA — verified location anchors",
+  "license": "Coordinates are sourced from the cited public geographic/hydrographic references. They are location anchors, not complete shoreline geometry. Use OpenStreetMap/compatible GIS datasets for offline geometry.",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "horyn_oleksandriia",
+        "name": "Річка Горинь — Олександрія",
+        "oblast": "Рівненська",
+        "water_type": "river",
+        "source": "Mapy.com / OSM; Horyn river reference",
+        "source_url": "https://mapy.com/en/?id=150485831&source=osm",
+        "imagery_reference": "https://commons.wikimedia.org/wiki/File:Horyn_river_in_Oleksandiya.jpg"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.4806956,
+          50.7430286
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lake_nobel",
+        "name": "Озеро Нобель",
+        "oblast": "Рівненська",
+        "water_type": "lake",
+        "source": "GeoNames / Mapcarta; cross-check with Rivne fishing authority document",
+        "source_url": "https://www.geonames.org/advanced-search.html?q=Ukraine%2C+Rivne&startRow=0",
+        "imagery_reference": "https://commons.wikimedia.org/wiki/File:Lake_Nobel.jpg"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.774908,
+          51.858966
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lake_bile_volodymyrets",
+        "name": "Озеро Біле — Володимирецький район",
+        "oblast": "Рівненська",
+        "water_type": "lake",
+        "source": "GeoNames",
+        "source_url": "https://www.geonames.org/712510/ozero-bile.html"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.75792,
+          51.48403
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kyiv_reservoir",
+        "name": "Київське водосховище",
+        "oblast": "Київська",
+        "water_type": "reservoir",
+        "source": "Published geographic reference; confirm exact fishing access point against OSM and local rules",
+        "source_url": "https://en.wikipedia.org/wiki/Kyiv_Reservoir"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.46361,
+          50.82
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "lake_svityaz",
+        "name": "Озеро Світязь — район Гряди",
+        "oblast": "Волинська",
+        "water_type": "lake",
+        "source": "State Agency of Water Resources of Ukraine, Vistula River Basin Management Plan 2025–2030",
+        "source_url": "https://www.davr.gov.ua/fls18/6-RBMP_Visla_February_2025_ENG.pdf"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          23.888183,
+          51.514474
+        ]
+      }
+    }
+  ]
+}
