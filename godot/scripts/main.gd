@@ -447,7 +447,7 @@ func _toggle_inventory() -> void:
 		return
 	inventory_panel = PanelContainer.new()
 	inventory_panel.set_anchors_preset(Control.PRESET_CENTER)
-	var viewport_size := get_viewport_rect().size
+	var viewport_size := get_viewport().get_visible_rect().size
 	inventory_panel.custom_minimum_size = Vector2(maxf(300.0, minf(520.0, viewport_size.x - 24.0)), maxf(320.0, minf(450.0, viewport_size.y - 120.0)))
 	inventory_panel.position = -inventory_panel.custom_minimum_size * 0.5
 	inventory_panel.add_theme_stylebox_override("panel", _panel_style())
@@ -609,7 +609,7 @@ func _show_locations() -> void:
 	var popup := AcceptDialog.new()
 	popup.title = "КАРТА ВОДОЙМ УКРАЇНИ • РІВЕНЬ %d" % player_level
 	var scroll := ScrollContainer.new()
-	var viewport_size := get_viewport_rect().size
+	var viewport_size := get_viewport().get_visible_rect().size
 	scroll.custom_minimum_size = Vector2(maxf(300.0, minf(520.0, viewport_size.x - 24.0)), maxf(300.0, minf(430.0, viewport_size.y - 180.0)))
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
