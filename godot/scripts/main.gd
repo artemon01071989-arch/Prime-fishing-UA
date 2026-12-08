@@ -464,7 +464,9 @@ func _process(delta: float) -> void:
 		_apply_season()
 	if is_instance_valid(sun_light):
 		sun_light.rotation_degrees.x = -28.0 - sin(world_clock * 0.012) * 22.0
-	if is_instance_valid(rod_mesh_instance):\n\t\trod_mesh_instance.rotation_degrees.z = -24.0 - rod_flex * 32.0\n\tif is_instance_valid(fish_actor) and fish_actor.visible:
+	if is_instance_valid(rod_mesh_instance):
+		rod_mesh_instance.rotation_degrees.z = -24.0 - rod_flex * 32.0
+	if is_instance_valid(fish_actor) and fish_actor.visible:
 		fish_actor.position.x = sin(world_clock * 2.8) * 0.32
 		fish_actor.position.y = 0.22 + sin(world_clock * 4.2) * 0.08
 		if is_instance_valid(fish_tail): fish_tail.rotation.z = sin(world_clock * 9.0) * 0.55
