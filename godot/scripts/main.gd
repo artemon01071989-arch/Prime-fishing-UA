@@ -31,6 +31,15 @@ var player_xp := 0
 var fish_species: Array = []
 var rng := RandomNumberGenerator.new()
 var gear_catalog: Dictionary = {}
+var fishing_state := "idle"
+var bite_timer: Timer
+var fight_timer: Timer
+var current_fish_name := ""
+var current_fish_weight := 0.0
+var fight_progress := 0.0
+var line_tension := 0.35
+var coins := 2500
+var catch_records: Array = []
 
 func _ready() -> void:
 	rng.randomize()
@@ -39,7 +48,15 @@ func _ready() -> void:
 	_load_profile()
 	_build_world()
 	_build_hud()
-	_set_status("Оберіть водойму та закидайте вудку")
+	bite_timer = Timer.new()
+	bite_timer.one_shot = true
+	bite_timer.timeout.connect(_on_bite)
+	add_child(bite_timer)
+	fight_timer = Timer.new()
+	fight_timer.one_shot = true
+	fight_timer.timeout.connect(_on_fight_timeout)
+	add_child(fight_timer)
+	_set_status("Оберіть водойму та закидайте вудку • монети: %d" % coins)
 
 func _build_world() -> void:
 	camera = Camera3D.new()
@@ -232,7 +249,7 @@ func _build_hud() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	bottom.add_child(row)
-	_add_button(row, "🎣 ЗАКИНУТИ", _on_cast)
+	cast_button = _add_button(row, "🎣 ЗАКИНУТИ", _on_cast)
 	_add_button(row, "🎒 ІНВЕНТАР", _toggle_inventory)
 	_add_button(row, "🗺 ЛОКАЦІЇ", _show_locations)
 	_add_button(row, "📖 САДОК", _show_catch_log)
@@ -249,7 +266,7 @@ func _panel_style() -> StyleBoxFlat:
 	style.content_margin_bottom = 8
 	return style
 
-func _add_button(parent: HBoxContainer, label_text: String, action: Callable) -> void:
+func _add_button(parent: HBoxContainer, label_text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = label_text
 	button.custom_minimum_size = Vector2(150, 52)
@@ -259,6 +276,7 @@ func _add_button(parent: HBoxContainer, label_text: String, action: Callable) ->
 	button.add_theme_stylebox_override("hover", _button_style(true))
 	button.pressed.connect(action)
 	parent.add_child(button)
+	return button
 
 func _button_style(hover := false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -273,28 +291,94 @@ func _set_status(message: String) -> void:
 		status_label.text = message
 
 func _on_cast() -> void:
-	cast_phase += 1
-	if cast_phase % 2 == 1:
-		_set_status("Закид виконано • очікуємо клювання")
-		if is_instance_valid(camera):
-			var tween := create_tween()
-			tween.tween_property(camera, "rotation_degrees:x", -13.0, 0.18)
-			tween.tween_property(camera, "rotation_degrees:x", -7.0, 0.35)
-	else:
-		var fish_name := "Окунь"
-		var min_weight := 0.05
-		var max_weight := 2.2
-		if not fish_species.is_empty():
-			var species: Dictionary = fish_species[rng.randi_range(0, fish_species.size() - 1)]
-			fish_name = str(species.get("name", fish_name))
-			min_weight = float(species.get("min_weight_kg", min_weight))
-			max_weight = float(species.get("max_weight_kg", max_weight))
-		var weight := snappedf(rng.randf_range(min_weight, max_weight), 0.01)
-		catch_count += 1
-		var gained_xp := 25 + int(weight * 5.0)
-		_add_xp(gained_xp)
-		_set_status("Є клювання! %s • %.2f кг • уловів: %d • рівень %d" % [fish_name, weight, catch_count, player_level])
-		_save_profile()
+	match fishing_state:
+		"idle":
+			fishing_state = "waiting"
+			fight_progress = 0.0
+			line_tension = 0.35
+			bite_timer.start(rng.randf_range(5.0, 13.0))
+			cast_button.text = "ПЕРЕВІРИТИ"
+			_set_status("Закид виконано • стежте за поплавком / вершинкою")
+			if is_instance_valid(camera):
+				var tween := create_tween()
+				tween.tween_property(camera, "rotation_degrees:x", -13.0, 0.18)
+				tween.tween_property(camera, "rotation_degrees:x", -7.0, 0.35)
+		"waiting":
+			bite_timer.stop()
+			_reset_fishing("Ви вимотали снасть без клювання. Спробуйте ще раз.")
+		"bite":
+			bite_timer.stop()
+			fishing_state = "fight"
+			fight_timer.start(18.0)
+			cast_button.text = "ПІДМОТУВАТИ"
+			_set_status("ПІДСІЧКА! Тримайте натяг і підмотуйте рибу натисканням.")
+		"fight":
+			fight_progress = minf(1.0, fight_progress + rng.randf_range(0.10, 0.17))
+			line_tension = minf(1.0, line_tension + rng.randf_range(0.04, 0.12))
+			if line_tension > 0.92:
+				fight_timer.stop()
+				_reset_fishing("Риба зірвалася через надмірний натяг волосіні.")
+			elif fight_progress >= 1.0:
+				fight_timer.stop()
+				_land_fish()
+			else:
+				_set_status("Виважування • %.0f%% • натяг %.0f%% • підмотуйте" % [fight_progress * 100.0, line_tension * 100.0])
+
+func _on_bite() -> void:
+	if fishing_state == "waiting":
+		fishing_state = "bite"
+		var species := _choose_fish()
+		current_fish_name = str(species.get("name", "Окунь"))
+		current_fish_weight = snappedf(rng.randf_range(float(species.get("min_weight_kg", 0.05)), float(species.get("max_weight_kg", 2.2))), 0.01)
+		cast_button.text = "ПІДСІКТИ!"
+		_set_status("КЛЮЄ! %s • негайно підсікайте!" % current_fish_name)
+		bite_timer.start(2.8)
+	elif fishing_state == "bite":
+		_reset_fishing("Запізно! Риба виплюнула наживку.")
+
+func _choose_fish() -> Dictionary:
+	if fish_species.is_empty():
+		return {"name": "Окунь", "min_weight_kg": 0.05, "max_weight_kg": 2.2}
+	return fish_species[rng.randi_range(0, fish_species.size() - 1)]
+
+func _on_fight_timeout() -> void:
+	if fishing_state == "fight":
+		_reset_fishing("Риба зійшла. Спробуйте змінити снасть або тактику.")
+
+func _process(delta: float) -> void:
+	if fishing_state == "fight":
+		line_tension = maxf(0.12, line_tension - delta * 0.055)
+		if rng.randf() < delta * 0.45:
+			line_tension = minf(1.0, line_tension + rng.randf_range(0.04, 0.16))
+		if line_tension > 0.98:
+			fight_timer.stop()
+			_reset_fishing("Обрив! Натяг волосіні був занадто сильним.")
+
+func _land_fish() -> void:
+	fishing_state = "idle"
+	var reward := maxi(15, int(current_fish_weight * 42.0))
+	coins += reward
+	catch_count += 1
+	_add_xp(25 + int(current_fish_weight * 5.0))
+	catch_records.push_front({
+		"fish": current_fish_name,
+		"weight": current_fish_weight,
+		"location": str(LOCATIONS[current_location].get("name", "Невідома водойма")),
+		"date": Time.get_datetime_string_from_system(false, true),
+		"reward": reward
+	})
+	if catch_records.size() > 100:
+		catch_records.resize(100)
+	_save_profile()
+	cast_button.text = "ЗАКИНУТИ"
+	_set_status("У САДКУ: %s • %.2f кг • +%d монет • рівень %d" % [current_fish_name, current_fish_weight, reward, player_level])
+
+func _reset_fishing(message: String) -> void:
+	fishing_state = "idle"
+	bite_timer.stop()
+	fight_timer.stop()
+	cast_button.text = "ЗАКИНУТИ"
+	_set_status(message)
 
 func _toggle_inventory() -> void:
 	if is_instance_valid(inventory_panel):
@@ -428,6 +512,8 @@ func _load_profile() -> void:
 		player_level = max(1, int(parsed.get("player_level", 1)))
 		catch_count = max(0, int(parsed.get("catch_count", 0)))
 		player_xp = max(0, int(parsed.get("player_xp", 0)))
+		coins = max(0, int(parsed.get("coins", 2500)))
+		catch_records = parsed.get("catch_records", [])
 		current_location = clampi(int(parsed.get("current_location", 0)), 0, LOCATIONS.size() - 1)
 
 func _save_profile() -> void:
@@ -435,6 +521,8 @@ func _save_profile() -> void:
 		"player_level": player_level,
 		"catch_count": catch_count,
 		"player_xp": player_xp,
+		"coins": coins,
+		"catch_records": catch_records,
 		"current_location": current_location
 	}
 	var file := FileAccess.open("user://profile.json", FileAccess.WRITE)
@@ -454,6 +542,10 @@ func _add_xp(amount: int) -> void:
 func _show_catch_log() -> void:
 	var popup := AcceptDialog.new()
 	popup.title = "МІЙ САДОК"
-	popup.dialog_text = "Виловлено риби: %d\nЗаписи улову та рекорди збережемо в локальному профілі." % catch_count
+	var lines := ["Виловлено риби: %d" % catch_count, "Монети: %d" % coins, ""]
+	for record in catch_records:
+		lines.append("%s • %.2f кг" % [str(record.get("fish", "Риба")), float(record.get("weight", 0.0))])
+		lines.append("  %s • %s" % [str(record.get("location", "")), str(record.get("date", ""))])
+	popup.dialog_text = "\n".join(lines)
 	add_child(popup)
 	popup.popup_centered()
