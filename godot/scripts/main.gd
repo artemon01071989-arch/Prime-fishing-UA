@@ -27,9 +27,11 @@ var inventory_open := false
 var selected_category := "Вудки"
 var catch_count := 0
 var rng := RandomNumberGenerator.new()
+var gear_catalog: Dictionary = {}
 
 func _ready() -> void:
 	rng.randomize()
+	_load_gear_catalog()
 	_build_world()
 	_build_hud()
 	_set_status("Оберіть водойму та закидайте вудку")
@@ -300,7 +302,7 @@ func _toggle_inventory() -> void:
 	column.add_child(heading)
 	var categories := HBoxContainer.new()
 	column.add_child(categories)
-	for category in GEAR.keys():
+	for category in _gear_category_names():
 		var b := Button.new()
 		b.text = category
 		b.pressed.connect(_select_category.bind(category))
@@ -308,13 +310,41 @@ func _toggle_inventory() -> void:
 	var list := ItemList.new()
 	list.name = "GearList"
 	list.custom_minimum_size = Vector2(420, 240)
-	for item in GEAR[selected_category]:
-		list.add_item(item)
+	for item in _gear_items_for_category(selected_category):
+		var line := "%s  •  %s грн  •  рівень %s" % [str(item.get("name", "Спорядження")), str(item.get("price_uah", 0)), str(item.get("unlock_level", 1))]
+		list.add_item(line)
+		list.set_item_tooltip(list.item_count - 1, str(item.get("description", "")))
 	column.add_child(list)
 	var close := Button.new()
 	close.text = "Закрити"
 	close.pressed.connect(_toggle_inventory)
 	column.add_child(close)
+
+func _load_gear_catalog() -> void:
+	var path := "res://data/gear_catalog.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		gear_catalog = parsed
+
+func _gear_category_names() -> Array[String]:
+	var result: Array[String] = []
+	for category in gear_catalog.get("categories", []):
+		result.append(str(category.get("name", "Інше")))
+	if result.is_empty():
+		for category in GEAR.keys():
+			result.append(str(category))
+	return result
+
+func _gear_items_for_category(category_name: String) -> Array:
+	for category in gear_catalog.get("categories", []):
+		if str(category.get("name", "")) == category_name:
+			return category.get("items", [])
+	var fallback: Array = []
+	for item_name in GEAR.get(category_name, []):
+		fallback.append({"name": item_name, "price_uah": 0, "unlock_level": 1, "description": "Базове спорядження"})
+	return fallback
 
 func _select_category(category: String) -> void:
 	selected_category = category
@@ -324,14 +354,26 @@ func _select_category(category: String) -> void:
 	_toggle_inventory()
 
 func _show_locations() -> void:
-	var names := PackedStringArray()
-	for item in LOCATIONS:
-		names.append("%s — %s" % [item.name, item.region])
 	var popup := AcceptDialog.new()
-	popup.title = "ВОДОЙМИ УКРАЇНИ"
-	popup.dialog_text = "\n".join(names) + "\n\nЦе стартовий список локацій. Геоприв'язана карта буде додана наступним етапом."
+	popup.title = "ВОДОЙМИ УКРАЇНИ • ГЕОТОЧКИ"
+	var column := VBoxContainer.new()
+	column.custom_minimum_size = Vector2(420, 300)
+	for item in LOCATIONS:
+		var button := Button.new()
+		button.text = "%s — %s" % [item.name, item.region]
+		button.pressed.connect(_open_location_map.bind(float(item.lat), float(item.lon)))
+		column.add_child(button)
+	var note := Label.new()
+	note.text = "Натисніть водойму, щоб відкрити її геоточкою на карті. Координати — орієнтири, а не підтверджені місця доступу до берега."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(note)
+	popup.add_child(column)
 	add_child(popup)
 	popup.popup_centered()
+
+func _open_location_map(latitude: float, longitude: float) -> void:
+	var url := "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f" % [latitude, longitude]
+	OS.shell_open(url)
 
 func _show_catch_log() -> void:
 	var popup := AcceptDialog.new()
