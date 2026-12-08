@@ -66,6 +66,7 @@ var season_names := ["Весна", "Літо", "Осінь", "Зима"]
 var fish_actor: Node3D
 var fish_tail: MeshInstance3D
 var fish_body: MeshInstance3D
+var rod_mesh_instance: MeshInstance3D
 var fish_stamina := 1.0
 var reel_heat := 0.0
 var tree_leaf_materials: Array[StandardMaterial3D] = []
@@ -230,6 +231,7 @@ func _add_rod() -> void:
 	cylinder.bottom_radius = 0.045
 	cylinder.height = 3.2
 	rod.mesh = cylinder
+	rod_mesh_instance = rod
 	rod.position = Vector3(0.72, -0.78, -1.25)
 	rod.rotation_degrees = Vector3(12, 0, -24)
 	var carbon := StandardMaterial3D.new()
@@ -462,7 +464,7 @@ func _process(delta: float) -> void:
 		_apply_season()
 	if is_instance_valid(sun_light):
 		sun_light.rotation_degrees.x = -28.0 - sin(world_clock * 0.012) * 22.0
-	if is_instance_valid(fish_actor) and fish_actor.visible:
+	if is_instance_valid(rod_mesh_instance):\n\t\trod_mesh_instance.rotation_degrees.z = -24.0 - rod_flex * 32.0\n\tif is_instance_valid(fish_actor) and fish_actor.visible:
 		fish_actor.position.x = sin(world_clock * 2.8) * 0.32
 		fish_actor.position.y = 0.22 + sin(world_clock * 4.2) * 0.08
 		if is_instance_valid(fish_tail): fish_tail.rotation.z = sin(world_clock * 9.0) * 0.55
@@ -792,6 +794,14 @@ func _add_fish_actor() -> void:
 	dorsal.mesh = fin_mesh
 	dorsal.position = Vector3(-0.05, 0.28, 0.0)
 	fish_actor.add_child(dorsal)
+	for side in [-1.0, 1.0]:
+		var pectoral := MeshInstance3D.new()
+		var pectoral_mesh := PrismMesh.new()
+		pectoral_mesh.size = Vector3(0.22, 0.12, 0.04)
+		pectoral.mesh = pectoral_mesh
+		pectoral.position = Vector3(0.08, -0.08, side * 0.19)
+		pectoral.rotation_degrees.z = -22.0
+		fish_actor.add_child(pectoral)
 	for side in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
 		var eye_mesh := SphereMesh.new()
