@@ -276,7 +276,8 @@ func _panel_style() -> StyleBoxFlat:
 func _add_button(parent: HBoxContainer, label_text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = label_text
-	button.custom_minimum_size = Vector2(150, 52)
+	button.custom_minimum_size = Vector2(88, 52)
+	button.add_theme_font_size_override("font_size", 14)
 	button.add_theme_color_override("font_color", Color.WHITE)
 	button.add_theme_color_override("font_hover_color", GOLD)
 	button.add_theme_stylebox_override("normal", _button_style())
@@ -445,8 +446,9 @@ func _toggle_inventory() -> void:
 		return
 	inventory_panel = PanelContainer.new()
 	inventory_panel.set_anchors_preset(Control.PRESET_CENTER)
-	inventory_panel.position = Vector2(-260, -225)
-	inventory_panel.custom_minimum_size = Vector2(520, 450)
+	var viewport_size := get_viewport_rect().size
+	inventory_panel.custom_minimum_size = Vector2(maxf(300.0, minf(520.0, viewport_size.x - 24.0)), maxf(320.0, minf(450.0, viewport_size.y - 120.0)))
+	inventory_panel.position = -inventory_panel.custom_minimum_size * 0.5
 	inventory_panel.add_theme_stylebox_override("panel", _panel_style())
 	get_node("Інтерфейс").add_child(inventory_panel)
 	var column := VBoxContainer.new()
@@ -465,7 +467,7 @@ func _toggle_inventory() -> void:
 		categories.add_child(b)
 	gear_list = ItemList.new()
 	gear_list.name = "GearList"
-	gear_list.custom_minimum_size = Vector2(480, 245)
+	gear_list.custom_minimum_size = Vector2(maxf(260.0, inventory_panel.custom_minimum_size.x - 40.0), 245)
 	gear_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gear_list.item_selected.connect(_on_gear_selected)
 	column.add_child(gear_list)
@@ -606,7 +608,8 @@ func _show_locations() -> void:
 	var popup := AcceptDialog.new()
 	popup.title = "КАРТА ВОДОЙМ УКРАЇНИ • РІВЕНЬ %d" % player_level
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(520, 430)
+	var viewport_size := get_viewport_rect().size
+	scroll.custom_minimum_size = Vector2(maxf(300.0, minf(520.0, viewport_size.x - 24.0)), maxf(300.0, minf(430.0, viewport_size.y - 180.0)))
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
@@ -617,7 +620,7 @@ func _show_locations() -> void:
 		var button := Button.new()
 		var state_text := "● ВІДКРИТО" if unlocked else "🔒 ЗАКРИТО • рівень %d" % required_level
 		button.text = "%s  |  %s  |  %s" % [state_text, str(item.name), str(item.region)]
-		button.custom_minimum_size = Vector2(490, 54)
+		button.custom_minimum_size = Vector2(scroll.custom_minimum_size.x - 20.0, 54)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.disabled = not unlocked
 		button.tooltip_text = "%s\nРиби: %s\nПотрібен рівень: %d" % [str(item.water), str(item.fish), required_level]
