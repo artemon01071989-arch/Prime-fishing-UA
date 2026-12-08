@@ -385,7 +385,12 @@ func _line_break_threshold() -> float:
 	return 0.68
 
 func _reel_efficiency() -> float:
-	var rod_name := str(equipped_gear.get("float", ""))
+	var rod_name := ""
+	for gear_class in ["float", "feeder", "carp", "spinning", "heavy"]:
+		var candidate := str(equipped_gear.get(gear_class, ""))
+		if not candidate.is_empty():
+			rod_name = candidate
+			break
 	if rod_name.contains("Коропове") or rod_name.contains("посилене") or rod_name.contains("Хеві"):
 		return 1.22
 	if rod_name.contains("Фідер") or rod_name.contains("Медіум"):
