@@ -46,6 +46,23 @@ var selected_gear_index := -1
 var gear_list: ItemList
 var gear_info: Label
 var fish_length_cm := 0.0
+var world_environment: Environment
+var sun_light: DirectionalLight3D
+var water_material: ShaderMaterial
+var weather_index := 0
+var season_index := 0
+var world_clock := 0.0
+var weather_clock := 0.0
+var season_clock := 0.0
+var weather_names := ["Ясно", "Хмарно", "Дощ", "Туман"]
+var season_names := ["Весна", "Літо", "Осінь", "Зима"]
+var fish_actor: Node3D
+var fish_tail: MeshInstance3D
+var fish_body: MeshInstance3D
+var fish_stamina := 1.0
+var reel_heat := 0.0
+var tree_leaf_materials: Array[StandardMaterial3D] = []
+var reed_materials: Array[StandardMaterial3D] = []
 
 func _ready() -> void:
 	rng.randomize()
@@ -74,6 +91,7 @@ func _build_world() -> void:
 
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
+	world_environment = environment
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -91,6 +109,7 @@ func _build_world() -> void:
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
+	sun_light = sun
 	sun.rotation_degrees = Vector3(-38, -25, 0)
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
@@ -144,6 +163,7 @@ void fragment() {
 }
 """
 	var mat := ShaderMaterial.new()
+	water_material = mat
 	mat.shader = shader
 	plane.material = mat
 	water.material_override = mat
