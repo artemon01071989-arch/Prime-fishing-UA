@@ -627,34 +627,26 @@ func _select_category(category: String) -> void:
 
 func _show_locations() -> void:
 	var popup := AcceptDialog.new()
-	popup.title = "КАРТА ВОДОЙМ УКРАЇНИ • РІВЕНЬ %d" % player_level
-	var scroll := ScrollContainer.new()
-	var viewport_size := get_viewport().get_visible_rect().size
-	scroll.custom_minimum_size = Vector2(maxf(300.0, minf(520.0, viewport_size.x - 24.0)), maxf(300.0, minf(430.0, viewport_size.y - 180.0)))
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(column)
-	for index in range(LOCATIONS.size()):
-		var item: Dictionary = LOCATIONS[index]
-		var required_level := int(item.get("unlock_level", 1))
-		var unlocked := player_level >= required_level
-		var button := Button.new()
-		var state_text := "● ВІДКРИТО" if unlocked else "🔒 ЗАКРИТО • рівень %d" % required_level
-		button.text = "%s  |  %s  |  %s" % [state_text, str(item.name), str(item.region)]
-		button.custom_minimum_size = Vector2(scroll.custom_minimum_size.x - 20.0, 54)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.disabled = not unlocked
-		button.tooltip_text = "%s\nРиби: %s\nПотрібен рівень: %d" % [str(item.water), str(item.fish), required_level]
-		if unlocked:
-			button.pressed.connect(_choose_location.bind(index))
-		column.add_child(button)
-	var legend := Label.new()
-	legend.text = "Усі водойми показані одразу. Закриті місця відкриваються автоматично після досягнення потрібного рівня."
-	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(legend)
-	popup.add_child(scroll)
+	popup.title = "ІНТЕРАКТИВНА КАРТА ВОДОЙМ УКРАЇНИ"
+	popup.min_size = Vector2i(620, 520)
+	var map_view := Control.new()
+	map_view.set_script(load("res://scripts/map_widget.gd"))
+	map_view.locations = LOCATIONS
+	map_view.player_level = player_level
+	map_view.custom_minimum_size = Vector2(590, 480)
+	map_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.location_selected.connect(_on_map_location_selected)
+	popup.add_child(map_view)
 	add_child(popup)
 	popup.popup_centered()
+
+func _on_map_location_selected(index: int) -> void:
+	if index < 0 or index >= LOCATIONS.size(): return
+	if player_level < int(LOCATIONS[index].get("unlock_level", 1)):
+		_set_status("Водойма закрита. Потрібен рівень %d." % int(LOCATIONS[index].get("unlock_level", 1)))
+		return
+	_choose_location(index)
 
 func _choose_location(index: int) -> void:
 	if index < 0 or index >= LOCATIONS.size():
@@ -664,7 +656,7 @@ func _choose_location(index: int) -> void:
 		return
 	current_location = index
 	_set_status("Локація: %s" % str(item.name))
-	_open_location_map(float(item.lat), float(item.lon))
+	_apply_location_environment()
 
 func _open_location_map(latitude: float, longitude: float) -> void:
 	var url := "https://www.google.com/maps/search/?api=1&query=%.6f,%.6f" % [latitude, longitude]
