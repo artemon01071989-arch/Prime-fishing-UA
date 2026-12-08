@@ -838,6 +838,19 @@ func _configure_fish_actor() -> void:
 	body_mat.roughness = 0.32
 	fish_body.material_override = body_mat
 	fish_tail.material_override = body_mat.duplicate()
+	match current_fish_name:
+		"Щука":
+			fish_body.scale = Vector3(1.95, 0.52, 0.52)
+		"Сом":
+			fish_body.scale = Vector3(1.85, 0.62, 0.72)
+		"Короп", "Карась":
+			fish_body.scale = Vector3(1.38, 1.02, 0.78)
+		"Лящ":
+			fish_body.scale = Vector3(1.25, 1.16, 0.58)
+		"Окунь":
+			fish_body.scale = Vector3(1.25, 0.82, 0.68)
+		_:
+			fish_body.scale = Vector3(1.55, 0.72, 0.62)
 	fish_actor.scale = Vector3.ONE * clampf(fish_length_cm / 40.0, 0.55, 2.1)
 
 func _reel_drag_limit() -> float:
