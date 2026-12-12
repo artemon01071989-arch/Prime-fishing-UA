@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import { createFightState, reelFish, updateFight } from './fishing-simulation.js';
 
 const host = document.querySelector('#game');
 const hint = document.querySelector('#hint');
@@ -146,7 +147,8 @@ const line = new THREE.Line(lineGeometry,new THREE.LineBasicMaterial({color:0xf4
 scene.add(line); line.visible = false;
 
 let yaw = 0, pitch = -0.04;
-let moveX = 0, moveY = 0, phase = 'idle', biteAt = 0, tension = 0.22, fishPower = 0.55, distance = 1;
+let moveX = 0, moveY = 0, phase = 'idle', biteAt = 0;
+let fightState = null;
 let bobberTarget = new THREE.Vector3(0,0.22,-12);
 const clock = new THREE.Clock();
 
@@ -177,6 +179,10 @@ function releaseStick(){stickId=null;moveX=0;moveY=0;knob.style.transform='trans
 stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointercancel',releaseStick);
 
 function setHint(text){hint.textContent=text;}
+function finishFight(message){
+  setPhase('idle'); bobber.visible=false; line.visible=false; fightState=null;
+  setHint(message);
+}
 function setPhase(next){
   phase=next;
   castButton.classList.toggle('hidden',next==='bite'||next==='fight');
@@ -193,13 +199,13 @@ castButton.addEventListener('click',()=>{
 });
 reelButton.addEventListener('click',()=>{
   if(phase==='bite'){
-    setPhase('fight'); fishPower=0.45+Math.random()*0.45; tension=0.3; distance=1;
-    setHint('Є риба! Підмотуй короткими натисканнями й не перетягуй волосінь.');
+    fightState = createFightState();
+    setPhase('fight');
+    setHint('Є риба! Натискай «ПІДМОТУВАТИ», але стеж за натягом: під час ривків дай рибі трохи волосіні.');
   } else if(phase==='fight'){
-    tension=Math.min(1.08,tension+0.18+fishPower*0.12);
-    distance=Math.max(0,distance-0.13);
-    if(tension>=1){setPhase('idle');bobber.visible=false;line.visible=false;setHint('Обрив волосіні! Послаб натяг і спробуй ще раз.');}
-    else if(distance<=0){setPhase('idle');bobber.visible=false;line.visible=false;setHint('Вітаю! Рибу підведено до берега. Наступним етапом додамо видовий улов та садок.');}
+    const result = reelFish(fightState);
+    if(result.event==='snapped') finishFight('Обрив волосіні! Натяг був завеликий. Спробуй знову й роби паузи під час ривків.');
+    else if(result.event==='landed') finishFight('Є улов! Рибу підведено до берега. Далі додамо визначення виду, вагу та садок.');
   }
 });
 
@@ -207,10 +213,18 @@ function animate(){
   const dt=Math.min(clock.getDelta(),0.04), now=performance.now(), time=clock.elapsedTime;
   waterMaterial.uniforms.uTime.value=time;
   if(phase==='waiting'&&now>=biteAt){setPhase('bite');setHint('КЛЮЄ! Натисни «ПІДСІКТИ»!');}
-  if(phase==='fight'){
-    tension=Math.max(0.16,tension-dt*0.13);
-    meterFill.style.width=`${Math.min(100,tension*100)}%`;
-    meterLabel.textContent=`Натяг волосіні · ${Math.round(tension*100)}% · До берега ${Math.round(distance*25)} м`;
+  if(phase==='fight' && fightState){
+    updateFight(fightState,dt);
+    if(fightState.snapped) finishFight('Риба зробила сильний ривок — волосінь обірвалася. Під час наступної риболовлі контролюй натяг.');
+    else if(fightState.landed) finishFight('Є улов! Рибу підведено до берега. Далі додамо визначення виду, вагу та садок.');
+    else {
+      const pct=Math.round(fightState.tension*100);
+      meterFill.style.width=`${Math.min(100,pct)}%`;
+      meterLabel.textContent=`Натяг ${pct}% · До берега ${fightState.distance.toFixed(1)} м${fightState.slack?' · ВИБИРАЙ СЛАБИНУ':''}`;
+      if(fightState.slack) setHint('Волосінь провисла! Зроби коротке підмотування.');
+      else if(fightState.surgeDuration>0) setHint('Риба робить ривок! Не підмотуй — дай їй трохи волосіні.');
+      else setHint('Риба втомлюється. Підмотуй короткими натисканнями.');
+    }
   }
   const forward = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
@@ -224,8 +238,15 @@ function animate(){
   if(bobber.visible){
     bobber.position.y=0.22+Math.sin(time*2.2)*0.035;
     const tip=camera.localToWorld(new THREE.Vector3(0.42,0.18,-2.65));
+    if(phase==='fight' && fightState){
+      bobber.position.z = -2.2 - fightState.distance * 0.78;
+      bobber.position.x = bobberTarget.x + Math.sin(time*1.4)*0.22;
+    }
     const end=bobber.position.clone(); end.y+=0.18;
-    line.geometry.setFromPoints([tip,end]);
+    const mid=tip.clone().lerp(end,0.5);
+    const sag=phase==='fight'&&fightState ? (1-fightState.tension)*0.85 : 0.48;
+    mid.y-=sag;
+    line.geometry.setFromPoints([tip,mid,end]);
   }
   renderer.render(scene,camera);
   requestAnimationFrame(animate);
