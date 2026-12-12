@@ -58,8 +58,18 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
 
-      - name: Import project
-        run: godot --headless --editor --path godot --quit
+      - name: Import and validate project scripts
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path godot --quit 2>&1 | tee godot-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" godot-import.log; then
+            echo "Godot script validation failed"
+            exit 1
+          fi
+
+      - name: Smoke-test game startup
+        run: godot --headless --path godot --quit-after 5
 
       - name: Create temporary Android debug keystore
         run: |
