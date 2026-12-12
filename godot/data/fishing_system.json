@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "prototype_status": "playable_loop_placeholder",
+  "controls": {
+    "cast_button": "ЗАКИНУТИ",
+    "hook_button": "ПІДСІКАННЯ!",
+    "reel_button": "ВИВАЖУВАТИ"
+  },
+  "bite_delay_seconds": {
+    "min": 5,
+    "max": 11
+  },
+  "fish": [
+    {
+      "id": "pike",
+      "name_uk": "Щука",
+      "weight_kg": [
+        0.7,
+        7.5
+      ],
+      "length_cm": [
+        35,
+        95
+      ],
+      "initial_location": "horyn"
+    },
+    {
+      "id": "perch",
+      "name_uk": "Окунь",
+      "weight_kg": [
+        0.1,
+        1.8
+      ],
+      "length_cm": [
+        12,
+        42
+      ],
+      "initial_location": "horyn"
+    },
+    {
+      "id": "roach",
+      "name_uk": "Плітка",
+      "weight_kg": [
+        0.08,
+        0.9
+      ],
+      "length_cm": [
+        12,
+        32
+      ],
+      "initial_location": "horyn"
+    },
+    {
+      "id": "bream",
+      "name_uk": "Лящ",
+      "weight_kg": [
+        0.3,
+        4.5
+      ],
+      "length_cm": [
+        25,
+        65
+      ],
+      "initial_location": "horyn"
+    }
+  ],
+  "progression": {
+    "experience_per_level": 100,
+    "experience_formula": "floor(weight_kg * 12) + 5",
+    "note": "Temporary prototype progression; unlock rules and fish distributions require balancing."
+  },
+  "known_limitations": [
+    "Fish catch is currently a placeholder mesh, not a rigged species model.",
+    "Casting and fight are interaction-state prototypes, not physical line simulation.",
+    "Fish selection is not yet constrained by season, time, water temperature, bait or location."
+  ]
+}
