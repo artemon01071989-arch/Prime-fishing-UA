@@ -30,6 +30,9 @@ var move_flags := {"forward": false, "back": false, "left": false, "right": fals
 var touch_look_id := -1
 var previous_touch := Vector2.ZERO
 var status_label: Label
+var settings_panel: PanelContainer
+var look_sensitivity := 0.004
+var graphics_preset := 1
 var cast_button: Button
 var inventory_panel: PanelContainer
 var current_location := 0
@@ -85,6 +88,7 @@ func _ready() -> void:
 	_load_gear_catalog()
 	_load_fish_species()
 	_load_profile()
+	_load_settings()
 	_ensure_starter_gear()
 	_build_world()
 	_build_hud()
@@ -439,10 +443,19 @@ func _build_hud() -> void:
 	status_label.text = "Риболовля"
 	status_label.add_theme_color_override("font_color", Color.WHITE)
 	top_row.add_child(status_label)
+	var profile_label := Label.new()
+	profile_label.text = "РІВЕНЬ %d  •  %d ₴  •  УЛОВІВ %d" % [player_level, coins, catch_count]
+	profile_label.add_theme_color_override("font_color", GOLD)
+	top_row.add_child(profile_label)
 	var weather_button := Button.new()
 	weather_button.text = "ПОГОДА"
 	weather_button.pressed.connect(_cycle_weather)
 	top_row.add_child(weather_button)
+	var settings_button := Button.new()
+	settings_button.text = "⚙"
+	settings_button.custom_minimum_size = Vector2(48, 44)
+	settings_button.pressed.connect(_toggle_settings)
+	top_row.add_child(settings_button)
 
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -458,6 +471,82 @@ func _build_hud() -> void:
 	_add_button(row, "🗺 ЛОКАЦІЇ", _show_locations)
 	_add_button(row, "📖 САДОК", _show_catch_log)
 	_add_touch_movement_controls(root)
+
+func _toggle_settings() -> void:
+	if is_instance_valid(settings_panel):
+		settings_panel.queue_free()
+		settings_panel = null
+		return
+	settings_panel = PanelContainer.new()
+	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	settings_panel.custom_minimum_size = Vector2(320, 300)
+	settings_panel.position = -settings_panel.custom_minimum_size * 0.5
+	settings_panel.add_theme_stylebox_override("panel", _panel_style())
+	get_node("Інтерфейс").add_child(settings_panel)
+	var column := VBoxContainer.new()
+	settings_panel.add_child(column)
+	var title := Label.new()
+	title.text = "НАЛАШТУВАННЯ ГРИ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", GOLD)
+	column.add_child(title)
+	var quality := OptionButton.new()
+	quality.add_item("Економний — 60 FPS ціль", 0)
+	quality.add_item("Збалансований — рекомендовано", 1)
+	quality.add_item("Висока якість", 2)
+	quality.select(graphics_preset)
+	quality.item_selected.connect(_set_graphics_preset)
+	column.add_child(quality)
+	var sensitivity_label := Label.new()
+	sensitivity_label.text = "Чутливість огляду: %.3f" % look_sensitivity
+	column.add_child(sensitivity_label)
+	var sensitivity := HSlider.new()
+	sensitivity.min_value = 0.0015
+	sensitivity.max_value = 0.009
+	sensitivity.step = 0.0005
+	sensitivity.value = look_sensitivity
+	sensitivity.value_changed.connect(func(value: float):
+		look_sensitivity = value
+		sensitivity_label.text = "Чутливість огляду: %.3f" % look_sensitivity
+		_save_settings()
+	)
+	column.add_child(sensitivity)
+	var close := Button.new()
+	close.text = "ЗБЕРЕГТИ ТА ЗАКРИТИ"
+	close.pressed.connect(_toggle_settings)
+	column.add_child(close)
+
+func _set_graphics_preset(index: int) -> void:
+	graphics_preset = clampi(index, 0, 2)
+	var viewport := get_viewport()
+	match graphics_preset:
+		0:
+			viewport.scaling_3d_scale = 0.72
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			if is_instance_valid(sun_light): sun_light.shadow_enabled = false
+		1:
+			viewport.scaling_3d_scale = 0.88
+			viewport.msaa_3d = Viewport.MSAA_2X
+			if is_instance_valid(sun_light): sun_light.shadow_enabled = true
+		2:
+			viewport.scaling_3d_scale = 1.0
+			viewport.msaa_3d = Viewport.MSAA_4X
+			if is_instance_valid(sun_light): sun_light.shadow_enabled = true
+	_save_settings()
+	_set_status("Графіка: %s" % ["Економна", "Збалансована", "Висока"][graphics_preset])
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://settings.cfg") == OK:
+		graphics_preset = clampi(int(config.get_value("graphics", "preset", 1)), 0, 2)
+		look_sensitivity = clampf(float(config.get_value("controls", "look_sensitivity", 0.004)), 0.0015, 0.009)
+	_set_graphics_preset(graphics_preset)
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "preset", graphics_preset)
+	config.set_value("controls", "look_sensitivity", look_sensitivity)
+	config.save("user://settings.cfg")
 
 func _add_touch_movement_controls(root: Control) -> void:
 	var pad := GridContainer.new()
@@ -690,8 +779,8 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera.rotation.y -= event.relative.x * 0.002
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.002, -1.0, 0.45)
+		camera.rotation.y -= event.relative.x * look_sensitivity * 0.5
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * look_sensitivity * 0.5, -1.0, 0.45)
 	elif event is InputEventScreenTouch:
 		if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
 			touch_look_id = event.index
@@ -701,8 +790,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == touch_look_id:
 		var drag := event.position - previous_touch
 		previous_touch = event.position
-		camera.rotation.y -= drag.x * 0.004
-		camera.rotation.x = clampf(camera.rotation.x - drag.y * 0.004, -1.0, 0.45)
+		camera.rotation.y -= drag.x * look_sensitivity
+		camera.rotation.x = clampf(camera.rotation.x - drag.y * look_sensitivity, -1.0, 0.45)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
