@@ -1,0 +1,23 @@
+name: GIS preparation tests
+
+on:
+  push:
+    paths:
+      - "godot/tools/**"
+      - ".github/workflows/gis-tools.yml"
+  pull_request:
+    paths:
+      - "godot/tools/**"
+      - ".github/workflows/gis-tools.yml"
+
+jobs:
+  test-waterway-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run waterway clipping tests
+        working-directory: godot/tools
+        run: python -m unittest -v test_prepare_waterways.py
