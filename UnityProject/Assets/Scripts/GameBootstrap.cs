@@ -27,6 +27,10 @@ public class GameBootstrap : MonoBehaviour
     float moveX, moveY;
     bool castRequested, hookRequested;
     GameObject bobber;
+    GameObject riverWater;
+    Material waterMaterial;
+    Material grassMaterial;
+    Material foliageMaterial;
     GameObject lastCatch;
     Transform fishTail;
     float fishTailTime;
@@ -46,6 +50,7 @@ public class GameBootstrap : MonoBehaviour
         BuildWorld();
         BuildPlayer();
         BuildUI();
+        ApplyLocationProfile();
     }
 
     void Update()
@@ -80,14 +85,17 @@ public class GameBootstrap : MonoBehaviour
         sun.type = LightType.Directional; sun.intensity = 1.15f;
         sun.transform.rotation = Quaternion.Euler(48, -32, 0);
         Material grass = Mat(new Color(0.20f,0.31f,0.16f));
+        grassMaterial = grass;
         Material sand = Mat(new Color(0.43f,0.37f,0.25f));
         Material water = Mat(new Color(0.07f,0.29f,0.36f,0.88f));
+        waterMaterial = water;
+        foliageMaterial = leaves;
         Material bark = Mat(new Color(0.20f,0.13f,0.08f));
         Material leaves = Mat(new Color(0.12f,0.25f,0.12f));
         Cube("Лівий берег", new Vector3(-8,-0.5f,0), new Vector3(12,1,80), grass);
         Cube("Правий берег", new Vector3(8,-0.5f,0), new Vector3(12,1,80), grass);
         Cube("Піщана коса", new Vector3(-2.3f,-0.05f,5), new Vector3(3.2f,0.25f,15), sand);
-        Cube("Річка Горинь", new Vector3(0,-0.12f,0), new Vector3(4.2f,0.18f,100), water);
+        riverWater = Cube("Річка Горинь", new Vector3(0,-0.12f,0), new Vector3(4.2f,0.18f,100), water);
         for (int i=0;i<26;i++)
         {
             float z = -35 + i*2.8f;
@@ -244,8 +252,33 @@ public class GameBootstrap : MonoBehaviour
             return;
         }
         locationIndex = next;
+        ApplyLocationProfile();
         if (locationText) locationText.text = "ЛОКАЦІЯ: " + names[locationIndex];
-        SetStatus("Обрано водойму: " + names[locationIndex] + ". Деморежим локацій.");
+        SetStatus("Ви прибули: " + names[locationIndex] + ". Змінено вигляд водойми та берега.");
+    }
+
+
+    void ApplyLocationProfile()
+    {
+        // Художні профілі прототипу, не точна GIS-географія.
+        string[] names = { "ГОРИНЬ", "ДНІПРО", "СВІТЯЗЬ", "НОБЕЛЬ" };
+        Color[] waters = { new Color(0.07f,0.29f,0.36f), new Color(0.10f,0.34f,0.48f), new Color(0.13f,0.48f,0.57f), new Color(0.08f,0.25f,0.31f) };
+        Color[] banks = { new Color(0.20f,0.31f,0.16f), new Color(0.28f,0.30f,0.17f), new Color(0.24f,0.39f,0.22f), new Color(0.16f,0.29f,0.17f) };
+        Color[] fogs = { new Color(0.66f,0.73f,0.76f), new Color(0.72f,0.76f,0.78f), new Color(0.68f,0.79f,0.80f), new Color(0.60f,0.69f,0.68f) };
+        float[] widths = { 4.2f, 8.5f, 6.2f, 5.4f };
+        if (riverWater) { riverWater.name = "Водойма — " + names[locationIndex]; riverWater.transform.localScale = new Vector3(widths[locationIndex],0.18f,100f); }
+        if (waterMaterial) waterMaterial.color = waters[locationIndex];
+        if (grassMaterial) grassMaterial.color = banks[locationIndex];
+        if (foliageMaterial) foliageMaterial.color = Color.Lerp(banks[locationIndex], new Color(0.08f,0.18f,0.10f), 0.35f);
+        RenderSettings.fogColor = fogs[locationIndex];
+        RenderSettings.ambientLight = Color.Lerp(Color.white, fogs[locationIndex], 0.28f);
+        if (locationText) locationText.text = "ЛОКАЦІЯ: " + names[locationIndex];
+        if (bobber) { Destroy(bobber); bobber = null; }
+        if (lastCatch) { Destroy(lastCatch); lastCatch = null; }
+        fishTail = null;
+        if (fishingLine) fishingLine.enabled = false;
+        waitingForBite = false;
+        biteReady = false;
     }
 
     void CreateCaughtFish(int kind)
@@ -282,8 +315,8 @@ public class GameBootstrap : MonoBehaviour
 
     void SetStatus(string s) { if(status) status.text=s; }
     Material Mat(Color c) { var m=new Material(Shader.Find("Standard")); m.color=c; return m; }
-    void Cube(string n,Vector3 p,Vector3 s,Material m)
-    { var o=GameObject.CreatePrimitive(PrimitiveType.Cube); o.name=n; o.transform.position=p; o.transform.localScale=s; o.GetComponent<Renderer>().material=m; }
+    GameObject Cube(string n,Vector3 p,Vector3 s,Material m)
+    { var o=GameObject.CreatePrimitive(PrimitiveType.Cube); o.name=n; o.transform.position=p; o.transform.localScale=s; o.GetComponent<Renderer>().material=m; return o; }
     void Tree(Vector3 p,Material bark,Material leaves)
     {
         var trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder); trunk.transform.position=p+Vector3.up*1.3f; trunk.transform.localScale=new Vector3(.35f,1.3f,.35f); trunk.GetComponent<Renderer>().material=bark;
