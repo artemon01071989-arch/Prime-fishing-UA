@@ -12,6 +12,7 @@ const FISH_SPECIES := [
 	{"name": "Лящ", "min_kg": 0.3, "max_kg": 4.5, "min_cm": 25, "max_cm": 65, "color": Color(0.55, 0.53, 0.42)}
 ]
 
+var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var move_flags := {"forward": false, "back": false, "left": false, "right": false}
@@ -91,7 +92,13 @@ func _build_terrain() -> void:
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
 	terrain.material_override = material
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "TerrainCollision"
+	var terrain_collision := CollisionShape3D.new()
+	terrain_collision.shape = mesh.create_trimesh_shape()
+	terrain_body.add_child(terrain_collision)
 	add_child(terrain)
+	add_child(terrain_body)
 
 func _add_ground_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	for point in [a, b, c]:
@@ -152,10 +159,22 @@ func _build_shore_details() -> void:
 		add_child(crown)
 
 func _build_player_camera() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.position = Vector3(0.0, _height_at(0.0, 16.0) + 0.15, 16.0)
+	var capsule := CollisionShape3D.new()
+	var capsule_shape := CapsuleShape3D.new()
+	capsule_shape.radius = 0.34
+	capsule_shape.height = 1.75
+	capsule.position.y = 0.88
+	capsule.shape = capsule_shape
+	player.add_child(capsule)
+	add_child(player)
+
 	camera = Camera3D.new()
-	camera.position = Vector3(0.0, WATER_LEVEL + 2.4, 16.0)
+	camera.position = Vector3(0.0, 1.58, 0.0)
 	camera.current = true
-	add_child(camera)
+	player.add_child(camera)
 	_apply_look()
 
 func _apply_look() -> void:
@@ -318,15 +337,21 @@ func _process(delta: float) -> void:
 	_update_fishing(delta)
 	var forward_axis := float(move_flags.forward) - float(move_flags.back)
 	var side_axis := float(move_flags.right) - float(move_flags.left)
-	var direction := Vector3.ZERO
-	direction += -camera.global_basis.z * forward_axis
-	direction += camera.global_basis.x * side_axis
+	var forward := -player.global_basis.z
+	var right := player.global_basis.x
+	var direction := forward * forward_axis + right * side_axis
 	direction.y = 0.0
-	if direction.length() > 0.01:
-		camera.position += direction.normalized() * 5.0 * delta
-		camera.position.x = clampf(camera.position.x, -20.0, 20.0)
-		camera.position.z = clampf(camera.position.z, -82.0, 82.0)
-		camera.position.y = WATER_LEVEL + 2.4 + maxf(0.0, _height_at(camera.position.x, camera.position.z) - WATER_LEVEL - 1.0)
+	if direction.length_squared() > 1.0:
+		direction = direction.normalized()
+	player.velocity.x = direction.x * 4.2
+	player.velocity.z = direction.z * 4.2
+	if not player.is_on_floor():
+		player.velocity.y -= 18.0 * delta
+	else:
+		player.velocity.y = -0.1
+	player.move_and_slide()
+	player.position.x = clampf(player.position.x, -20.0, 20.0)
+	player.position.z = clampf(player.position.z, -82.0, 82.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
