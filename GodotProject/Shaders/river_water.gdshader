@@ -13,8 +13,8 @@ varying vec3 world_position;
 void vertex() {
 	vec3 p = VERTEX;
 	float a = sin(p.x * wave_scale + TIME * wave_speed) * 0.035;
-	float b = cos(p.y * wave_scale * 1.7 + TIME * wave_speed * 0.72) * 0.026;
-	float c = sin((p.x + p.y) * wave_scale * 0.55 - TIME * wave_speed * 0.48) * wave_height;
+	float b = cos(p.z * wave_scale * 1.7 + TIME * wave_speed * 0.72) * 0.026;
+	float c = sin((p.x + p.z) * wave_scale * 0.55 - TIME * wave_speed * 0.48) * wave_height;
 	p.z += a + b + c;
 	world_position = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	VERTEX = p;
