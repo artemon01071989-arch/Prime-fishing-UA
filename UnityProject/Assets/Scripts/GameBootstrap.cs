@@ -69,7 +69,6 @@ public class GameBootstrap : MonoBehaviour
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional; sun.intensity = 1.15f;
         sun.transform.rotation = Quaternion.Euler(48, -32, 0);
-
         Material grass = Mat(new Color(0.20f,0.31f,0.16f));
         Material sand = Mat(new Color(0.43f,0.37f,0.25f));
         Material water = Mat(new Color(0.07f,0.29f,0.36f,0.88f));
@@ -91,7 +90,6 @@ public class GameBootstrap : MonoBehaviour
             CreateReed(new Vector3(-1.95f,0,z));
             CreateReed(new Vector3(1.95f,0,z+0.4f));
         }
-        // Distant hills and sky silhouette
         Cube("Далекий ліс", new Vector3(0,1,48), new Vector3(45,5,2), leaves);
     }
 
@@ -107,7 +105,6 @@ public class GameBootstrap : MonoBehaviour
         playerCamera=camObj.AddComponent<Camera>();
         playerCamera.fieldOfView=72;
         camObj.AddComponent<AudioListener>();
-        yaw=0; pitch=0;
         BuildRod(camObj.transform);
     }
 
@@ -170,9 +167,9 @@ public class GameBootstrap : MonoBehaviour
             }
         }
         pitch=Mathf.Clamp(pitch,-70,70);
-        transform.rotation=Quaternion.Euler(0,yaw,0);
+        controller.transform.rotation=Quaternion.Euler(0,yaw,0);
         playerCamera.transform.localRotation=Quaternion.Euler(pitch,0,0);
-        Vector3 move=transform.forward*moveY+transform.right*moveX;
+        Vector3 move=controller.transform.forward*moveY+controller.transform.right*moveX;
         controller.Move(move*2.4f*Time.deltaTime+Vector3.down*9.81f*Time.deltaTime);
         if (castRequested) { castRequested=false; Cast(); }
         if (hookRequested) { hookRequested=false; Hook(); }
@@ -202,7 +199,6 @@ public class GameBootstrap : MonoBehaviour
     }
 
     void SetStatus(string s) { if(status) status.text=s; }
-
     Material Mat(Color c) { var m=new Material(Shader.Find("Standard")); m.color=c; return m; }
     void Cube(string n,Vector3 p,Vector3 s,Material m)
     { var o=GameObject.CreatePrimitive(PrimitiveType.Cube); o.name=n; o.transform.position=p; o.transform.localScale=s; o.GetComponent<Renderer>().material=m; }
