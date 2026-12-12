@@ -73,11 +73,11 @@ func _add_water_line(coordinates: Variant) -> void:
 		var a_right := a - side
 		var b_left := b + side
 		var b_right := b - side
-		_add_triangle(tool, a_left, a_right, b_left)
-		_add_triangle(tool, b_left, a_right, b_right)
+		_add_triangle(tool, a_left, b_left, a_right)
+		_add_triangle(tool, b_left, b_right, a_right)
 	if points.size() < 2:
 		return
-	var mesh := tool.generate_normals()
+	tool.generate_normals()
 	var mesh := tool.commit()
 	if mesh == null:
 		return
