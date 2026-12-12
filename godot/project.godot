@@ -2,10 +2,10 @@
 config_version=5
 
 [application]
-config/name="PRIME FISHING UA"
+config/name="Пригоди діда Петра"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="Реалістична 3D-риболовля в Україні"
+config/description="Реалістична 3D-риболовля Україною разом із Дідом Петром"
 
 [display]
 window/size/viewport_width=1280
