@@ -1,6 +1,6 @@
 import unittest
 
-from prepare_waterways import clip_line, clip_segment, clip_polygon, clip_geometry, parse_bbox
+from prepare_waterways import clip_line, clip_segment, clip_polygon, clip_geometry, parse_bbox, is_water
 
 
 class WaterwayClipTests(unittest.TestCase):
@@ -55,6 +55,11 @@ class WaterwayClipTests(unittest.TestCase):
     def test_bbox_parser_rejects_inverted_bounds(self):
         with self.assertRaises(Exception):
             parse_bbox("27,51,26,50")
+
+    def test_nested_osm_tags_are_recognized(self):
+        self.assertTrue(is_water({"tags": {"waterway": "river", "name:uk": "Горинь"}}))
+        self.assertTrue(is_water({"tags": {"natural": "water"}}))
+        self.assertFalse(is_water({"tags": {"highway": "residential"}}))
 
 
 if __name__ == "__main__":
