@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using System.Collections;
 
 public class GameBootstrap : MonoBehaviour
@@ -21,6 +22,9 @@ public class GameBootstrap : MonoBehaviour
     float moveX, moveY;
     bool castRequested, hookRequested;
     GameObject bobber;
+    GameObject lastCatch;
+    Transform fishTail;
+    float fishTailTime;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -53,6 +57,7 @@ public class GameBootstrap : MonoBehaviour
                 if (bobber) bobber.transform.position += Vector3.down * 0.22f;
             }
         }
+        if (fishTail) { fishTailTime += Time.deltaTime * 8f; fishTail.localRotation = Quaternion.Euler(0, Mathf.Sin(fishTailTime) * 28f, 0); }
         if (fishingLine && bobber && playerCamera)
         {
             fishingLine.SetPosition(0, rodTip.position);
@@ -129,6 +134,7 @@ public class GameBootstrap : MonoBehaviour
     {
         var canvasObj=new GameObject("Інтерфейс",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         var canvas=canvasObj.GetComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+        new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
         var scaler=canvasObj.GetComponent<CanvasScaler>(); scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution=new Vector2(1080,1920);
         Panel(canvas.transform,new Vector2(0.5f,1),new Vector2(0.5f,1),new Vector2(0,0),new Vector2(980,170),new Color(0.02f,0.06f,0.07f,0.78f));
@@ -195,7 +201,46 @@ public class GameBootstrap : MonoBehaviour
         biteReady=false; fishCount++; fishCountText.text="РИБА: "+fishCount;
         if (bobber) bobber.transform.position=playerCamera.transform.position+playerCamera.transform.forward*1.2f;
         fishingLine.enabled=false;
-        SetStatus("Є улов! Риба №"+fishCount+" — гарна робота!");
+        string[] species = { "Щука", "Окунь", "Карась", "Плітка" };
+        float[] minWeight = { 0.8f, 0.15f, 0.2f, 0.1f };
+        float[] maxWeight = { 5.5f, 1.2f, 1.8f, 0.7f };
+        int kind = Random.Range(0, species.Length);
+        float weight = Random.Range(minWeight[kind], maxWeight[kind]);
+        CreateCaughtFish(kind);
+        SetStatus("УЛОВ: " + species[kind] + " • " + weight.ToString("0.00") + " кг");
+    }
+
+
+    void CreateCaughtFish(int kind)
+    {
+        if (lastCatch) Destroy(lastCatch);
+        Color[] colors = { new Color(0.30f,0.38f,0.19f), new Color(0.72f,0.48f,0.19f), new Color(0.72f,0.58f,0.31f), new Color(0.55f,0.62f,0.60f) };
+        lastCatch = new GameObject("Спіймана риба");
+        Vector3 pos = playerCamera.transform.position + playerCamera.transform.forward * 1.45f + Vector3.down * 1.05f;
+        lastCatch.transform.position = pos;
+        lastCatch.transform.rotation = Quaternion.LookRotation(playerCamera.transform.forward, Vector3.up);
+        Material skin = Mat(colors[kind]);
+        GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        body.name = "Тіло риби"; body.transform.SetParent(lastCatch.transform, false);
+        body.transform.localScale = new Vector3(0.20f, 0.16f, kind == 0 ? 0.78f : 0.52f);
+        body.GetComponent<Renderer>().material = skin;
+        GameObject tail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        tail.name = "Хвіст риби"; tail.transform.SetParent(lastCatch.transform, false);
+        tail.transform.localPosition = new Vector3(0,0,-0.43f);
+        tail.transform.localScale = new Vector3(0.035f,0.24f,0.22f);
+        tail.GetComponent<Renderer>().material = skin;
+        fishTail = tail.transform;
+        GameObject fin = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        fin.name = "Плавець"; fin.transform.SetParent(lastCatch.transform, false);
+        fin.transform.localPosition = new Vector3(0,0.11f,-0.02f);
+        fin.transform.localScale = new Vector3(0.06f,0.12f,0.28f);
+        fin.GetComponent<Renderer>().material = Mat(new Color(0.35f,0.29f,0.16f));
+        GameObject eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        eye.name = "Око"; eye.transform.SetParent(lastCatch.transform, false);
+        eye.transform.localPosition = new Vector3(0.075f,0.025f,0.22f);
+        eye.transform.localScale = Vector3.one * 0.035f;
+        eye.GetComponent<Renderer>().material = Mat(Color.black);
+        fishTailTime = 0;
     }
 
     void SetStatus(string s) { if(status) status.text=s; }
