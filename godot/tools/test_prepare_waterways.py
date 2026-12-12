@@ -1,6 +1,6 @@
 import unittest
 
-from prepare_waterways import clip_line, clip_segment, parse_bbox
+from prepare_waterways import clip_line, clip_segment, clip_polygon, clip_geometry, parse_bbox
 
 
 class WaterwayClipTests(unittest.TestCase):
@@ -32,6 +32,25 @@ class WaterwayClipTests(unittest.TestCase):
                 self.assertLessEqual(lon, self.bbox[2] + 1e-9)
                 self.assertGreaterEqual(lat, self.bbox[1] - 1e-9)
                 self.assertLessEqual(lat, self.bbox[3] + 1e-9)
+
+    def test_polygon_crossing_bbox_is_clipped_and_closed(self):
+        polygon = [[
+            [25.5, 50.2], [26.5, 50.2], [26.5, 50.8],
+            [25.5, 50.8], [25.5, 50.2]
+        ]]
+        clipped = clip_polygon(polygon, self.bbox)
+        self.assertIsNotNone(clipped)
+        ring = clipped["coordinates"][0]
+        self.assertEqual(ring[0], ring[-1])
+        for lon, lat in ring:
+            self.assertGreaterEqual(lon, self.bbox[0] - 1e-9)
+            self.assertLessEqual(lon, self.bbox[2] + 1e-9)
+            self.assertGreaterEqual(lat, self.bbox[1] - 1e-9)
+            self.assertLessEqual(lat, self.bbox[3] + 1e-9)
+
+    def test_polygon_outside_bbox_is_removed(self):
+        polygon = [[[24.0, 48.0], [24.5, 48.0], [24.5, 49.0], [24.0, 48.0]]]
+        self.assertIsNone(clip_polygon(polygon, self.bbox))
 
     def test_bbox_parser_rejects_inverted_bounds(self):
         with self.assertRaises(Exception):
