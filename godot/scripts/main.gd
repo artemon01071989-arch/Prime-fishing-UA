@@ -24,7 +24,11 @@ const GEAR := {
 	"Прикормки": ["Універсальна суміш","Коропова прикормка","Фідерна суміш","Пелетс","Бойли","Ароматизатор","Кукурудза","Опариш і черв'як"]
 }
 
+var player: CharacterBody3D
 var camera: Camera3D
+var move_flags := {"forward": false, "back": false, "left": false, "right": false}
+var touch_look_id := -1
+var previous_touch := Vector2.ZERO
 var status_label: Label
 var cast_button: Button
 var inventory_panel: PanelContainer
@@ -95,11 +99,23 @@ func _ready() -> void:
 	_set_status("Оберіть водойму та закидайте вудку • монети: %d" % coins)
 
 func _build_world() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Дід Петро — гравець від першої особи"
+	player.position = Vector3(0.0, 0.9, 7.5)
+	var capsule := CollisionShape3D.new()
+	var capsule_shape := CapsuleShape3D.new()
+	capsule_shape.radius = 0.34
+	capsule_shape.height = 1.8
+	capsule.position.y = 0.9
+	capsule.shape = capsule_shape
+	player.add_child(capsule)
+	add_child(player)
+
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 2.0, 7.5)
+	camera.position = Vector3(0, 1.55, 0)
 	camera.rotation_degrees = Vector3(-7, 0, 0)
 	camera.current = true
-	add_child(camera)
+	player.add_child(camera)
 
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
@@ -194,6 +210,12 @@ func _add_terrain_bank(far_bank: int) -> void:
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ground.material_override = mat
 	add_child(ground)
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "Колізія берега"
+	var terrain_collision := CollisionShape3D.new()
+	terrain_collision.shape = terrain_mesh.create_trimesh_shape()
+	terrain_body.add_child(terrain_collision)
+	add_child(terrain_body)
 
 func _add_horizon_hills() -> void:
 	for i in range(16):
@@ -394,7 +416,7 @@ func _build_hud() -> void:
 	top_row.add_theme_constant_override("separation", 12)
 	top.add_child(top_row)
 	var brand := Label.new()
-	brand.text = "🇺🇦 PRIME FISHING UA"
+	brand.text = "🇺🇦 ПРИГОДИ ДІДА ПЕТРА"
 	brand.add_theme_color_override("font_color", GOLD)
 	brand.add_theme_font_size_override("font_size", 22)
 	top_row.add_child(brand)
@@ -423,6 +445,29 @@ func _build_hud() -> void:
 	_add_button(row, "🎒 ІНВЕНТАР", _toggle_inventory)
 	_add_button(row, "🗺 ЛОКАЦІЇ", _show_locations)
 	_add_button(row, "📖 САДОК", _show_catch_log)
+	_add_touch_movement_controls(root)
+
+func _add_touch_movement_controls(root: Control) -> void:
+	var pad := GridContainer.new()
+	pad.columns = 3
+	pad.position = Vector2(22, -218)
+	pad.anchor_top = 1.0
+	pad.anchor_bottom = 1.0
+	pad.add_theme_constant_override("h_separation", 5)
+	pad.add_theme_constant_override("v_separation", 5)
+	root.add_child(pad)
+	for key_name in ["", "forward", "", "left", "back", "right"]:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(54, 48)
+		button.text = {"forward":"▲", "back":"▼", "left":"◀", "right":"▶"}.get(key_name, "")
+		button.disabled = key_name == ""
+		if key_name != "":
+			button.button_down.connect(_set_move.bind(key_name, true))
+			button.button_up.connect(_set_move.bind(key_name, false))
+		pad.add_child(button)
+
+func _set_move(direction: String, active: bool) -> void:
+	move_flags[direction] = active
 
 func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -608,6 +653,46 @@ func _process(delta: float) -> void:
 			if fight_progress >= 1.0:
 				fight_timer.stop()
 				_land_fish()
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player) or not is_instance_valid(camera):
+		return
+	var forward_axis := float(move_flags.forward) - float(move_flags.back)
+	var side_axis := float(move_flags.right) - float(move_flags.left)
+	var forward := -camera.global_basis.z
+	var right := camera.global_basis.x
+	var direction := forward * forward_axis + right * side_axis
+	direction.y = 0.0
+	if direction.length_squared() > 1.0:
+		direction = direction.normalized()
+	var target := direction * 3.8
+	player.velocity.x = move_toward(player.velocity.x, target.x, 16.0 * delta)
+	player.velocity.z = move_toward(player.velocity.z, target.z, 16.0 * delta)
+	if not player.is_on_floor():
+		player.velocity.y -= 18.0 * delta
+	else:
+		player.velocity.y = -0.1
+	player.move_and_slide()
+	player.position.x = clampf(player.position.x, -40.0, 40.0)
+	player.position.z = clampf(player.position.z, -22.0, 20.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		camera.rotation.y -= event.relative.x * 0.002
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.002, -1.0, 0.45)
+	elif event is InputEventScreenTouch:
+		if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
+			touch_look_id = event.index
+			previous_touch = event.position
+		elif not event.pressed and event.index == touch_look_id:
+			touch_look_id = -1
+	elif event is InputEventScreenDrag and event.index == touch_look_id:
+		var drag := event.position - previous_touch
+		previous_touch = event.position
+		camera.rotation.y -= drag.x * 0.004
+		camera.rotation.x = clampf(camera.rotation.x - drag.y * 0.004, -1.0, 0.45)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _land_fish() -> void:
 	fishing_state = "idle"
