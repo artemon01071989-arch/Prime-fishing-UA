@@ -41,3 +41,28 @@
 - Опис тестових параметрів винесено в `data/fishing_system.json`.
 
 Це перший інтерактивний цикл для перевірки механіки, а не завершена симуляція риболовлі. Фізика волосіні, реальні анімації риби та моделі снастей ще не реалізовані.
+
+## Підготовка реальної водної геометрії OSM
+
+У `tools/prepare_waterways.py` додано фільтр GeoJSON, який залишає річки, струмки, канали, озера, ставки та водосховища. Він зберігає координати джерела й атрибуцію; спрощення геометрії керується параметром `--tolerance`.
+
+Приклад конвеєра на комп'ютері з установленим Osmium Tool:
+```bash
+# 1. Завантажити актуальний Ukraine extract з Geofabrik.
+# 2. Відібрати водні об'єкти з PBF:
+osmium tags-filter ukraine-latest.osm.pbf \
+  w/waterway=river w/waterway=stream w/waterway=canal \
+  w/waterway=ditch w/waterway=drain w/natural=water \
+  n/natural=water r/natural=water \
+  -o ukraine-water.osm.pbf
+
+# 3. Експортувати відфільтровані об'єкти в GeoJSON:
+osmium export ukraine-water.osm.pbf -o ukraine-water.geojson
+
+# 4. Зробити легший шар для оглядової карти:
+python3 godot/tools/prepare_waterways.py \
+  ukraine-water.geojson godot/data/ukraine-water-overview.geojson \
+  --tolerance 0.00015
+```
+
+Для детальної локації Горині слід повторити підготовку з меншим допуском спрощення та просторовим обрізанням за перевіреним районом. Не використовувати оглядовий шар замість детальної геометрії ігрової сцени. Перед публікацією зберегти OSM attribution та виконати умови ODbL.
