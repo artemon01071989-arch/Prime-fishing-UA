@@ -5,8 +5,8 @@ extends Node3D
 @export_file("*.geojson", "*.json") var geojson_path := "res://data/ukraine-water-overview.geojson"
 @export var map_center_lat := 50.7430286
 @export var map_center_lon := 26.4806956
-@export var metres_per_world_unit := 20.0
-@export var river_width := 1.8
+@export var metres_per_world_unit := 40.0
+@export var river_width := 1.0
 @export var maximum_features := 6000
 
 var loaded_feature_count := 0
@@ -155,4 +155,4 @@ func _project_wgs84(lon: float, lat: float) -> Vector3:
 	var latitude_radians := deg_to_rad(map_center_lat)
 	var metres_x := (lon - map_center_lon) * 111320.0 * cos(latitude_radians)
 	var metres_z := -(lat - map_center_lat) * 110540.0
-	return Vector3(metres_x / metres_per_world_unit, 1.84, metres_z / metres_per_world_unit)
+	return Vector3(metres_x / metres_per_world_unit, 0.12, metres_z / metres_per_world_unit)
