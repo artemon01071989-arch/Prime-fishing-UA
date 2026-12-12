@@ -59,8 +59,12 @@
 
 ```bash
 cd godot/tools
-python download_osm_waterways.py --bbox 26.30,50.65,26.65,50.85 --output ../data/horyn_oleksandriia_source.geojson
-python prepare_waterways.py ../data/horyn_oleksandriia_source.geojson ../data/horyn_start.geojson --bbox 26.30,50.65,26.65,50.85 --tolerance 0.00003
+python download_osm_waterways.py --bbox 26.46,50.73,26.50,50.76 --output ../data/horyn_oleksandriia_source.geojson
+python prepare_waterways.py ../data/horyn_oleksandriia_source.geojson ../data/horyn_start.geojson --bbox 26.46,50.73,26.50,50.76 --tolerance 0.00003
 ```
 
 Після цього `waterway_layer.gd` підхоплює `res://data/horyn_start.geojson` під час запуску сцени. Для іншої ділянки змініть bbox і центр локальної проєкції. Overpass може тимчасово обмежувати запити; скрипт має резервний сервер. Дані OpenStreetMap поширюються за ODbL, обов'язкова атрибуція — © OpenStreetMap contributors.
+
+
+## Стан першої геолокації
+У `data/horyn_start.geojson` вже включено локально обрізані водні об'єкти OSM у районі Горині біля Олександрії: 13 геометрій, серед яких річка Горинь та пов'язані водні контури. Назви й типи об'єктів зберігаються в атрибутах; у сцені шар масштабується під локальну ділянку. Джерело — OpenStreetMap, © OpenStreetMap contributors, ODbL. Це географічний водний шар, а не готова фотограмметрична 3D-місцевість.
