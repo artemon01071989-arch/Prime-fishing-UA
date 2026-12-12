@@ -60,6 +60,7 @@ func _build_terrain() -> void:
 			var z1 := -TERRAIN_SIZE * 0.5 + TERRAIN_SIZE * float(z_index + 1) / TERRAIN_CELLS
 			_add_ground_triangle(tool, Vector3(x0, _height_at(x0, z0), z0), Vector3(x1, _height_at(x1, z0), z0), Vector3(x1, _height_at(x1, z1), z1))
 			_add_ground_triangle(tool, Vector3(x0, _height_at(x0, z0), z0), Vector3(x1, _height_at(x1, z1), z1), Vector3(x0, _height_at(x0, z1), z1))
+	tool.generate_normals()
 	var mesh := tool.commit()
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = mesh
