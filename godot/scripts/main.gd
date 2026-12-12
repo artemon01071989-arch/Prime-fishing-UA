@@ -28,6 +28,7 @@ var fishing_status: Label
 var bobber: MeshInstance3D
 var rod: MeshInstance3D
 var caught_fish: MeshInstance3D
+var fishing_line: MeshInstance3D
 var catch_count := 0
 var experience := 0
 var player_level := 1
@@ -67,10 +68,11 @@ func _build_environment() -> void:
 	add_child(sun)
 
 func _height_at(x: float, z: float) -> float:
-	var rolling := sin(x * 0.035) * 2.8 + cos(z * 0.028) * 2.2
-	var bank := maxf(0.0, absf(x) - 22.0) * 0.075
-	var detail := sin(x * 0.13 + z * 0.08) * 0.35
-	return WATER_LEVEL + 0.8 + rolling + bank + detail
+	var distance_from_river := absf(x)
+	var bank_rise := smoothstep(2.5, 22.0, distance_from_river) * 3.5
+	var rolling := sin(x * 0.035) * 0.45 + cos(z * 0.028) * 0.32
+	var detail := sin(x * 0.13 + z * 0.08) * 0.10
+	return WATER_LEVEL + 0.35 + bank_rise + rolling + detail
 
 func _build_terrain() -> void:
 	var tool := SurfaceTool.new()
@@ -109,7 +111,7 @@ func _add_ground_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3)
 func _build_water() -> void:
 	var water := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(48.0, TERRAIN_SIZE)
+	plane.size = Vector2(2.4, TERRAIN_SIZE)
 	water.mesh = plane
 	water.position = Vector3(0.0, WATER_LEVEL, 0.0)
 	var material := ShaderMaterial.new()
@@ -254,6 +256,15 @@ func _build_fishing_equipment() -> void:
 	bobber.visible = false
 	add_child(bobber)
 
+	fishing_line = MeshInstance3D.new()
+	fishing_line.mesh = ImmediateMesh.new()
+	var line_material := StandardMaterial3D.new()
+	line_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line_material.albedo_color = Color(0.82, 0.82, 0.72)
+	fishing_line.material_override = line_material
+	fishing_line.visible = false
+	camera.add_child(fishing_line)
+
 	caught_fish = MeshInstance3D.new()
 	var fish_mesh := SphereMesh.new()
 	fish_mesh.radius = 0.24
@@ -274,6 +285,7 @@ func _on_fishing_action() -> void:
 			fishing_countdown = randf_range(5.0, 11.0)
 			bobber.position = Vector3(camera.global_position.x + sin(yaw) * 7.0, WATER_LEVEL + 0.12, camera.global_position.z - cos(yaw) * 7.0 - 8.0)
 			bobber.visible = true
+			fishing_line.visible = true
 			fishing_button.text = "ЧЕКАЄМО КЛЬОВУ"
 			fishing_status.text = "Поплавок на воді. Стеж за рухом!"
 		"waiting":
@@ -289,6 +301,7 @@ func _on_fishing_action() -> void:
 		"caught":
 			fishing_state = "idle"
 			bobber.visible = false
+			fishing_line.visible = false
 			caught_fish.position.y = -100.0
 			fishing_button.text = "ЗАКИНУТИ"
 			fishing_status.text = "Можна закидати знову. Уловів: %d" % catch_count
@@ -297,15 +310,18 @@ func _update_fishing(delta: float) -> void:
 	if fishing_state == "waiting":
 		fishing_countdown -= delta
 		bobber.position.y = WATER_LEVEL + 0.12 + sin(Time.get_ticks_msec() * 0.003) * 0.035
+		_update_fishing_line()
 		if fishing_countdown <= 0.0:
 			fishing_state = "bite"
 			fishing_button.text = "ПІДСІКАННЯ!"
 			fishing_status.text = "КЛЬОВ! Швидко підсікай!"
 	elif fishing_state == "bite":
 		bobber.position.y = WATER_LEVEL - 0.18 + sin(Time.get_ticks_msec() * 0.025) * 0.11
+		_update_fishing_line()
 	elif fishing_state == "fight":
 		fish_fight -= delta
 		bobber.position.x += sin(Time.get_ticks_msec() * 0.006) * delta * 0.8
+		_update_fishing_line()
 		if fish_fight <= 0.0:
 			fishing_state = "caught"
 			catch_count += 1
@@ -328,29 +344,42 @@ func _update_fishing(delta: float) -> void:
 			fishing_button.text = "НОВИЙ ЗАКИД"
 			fishing_status.text = "%s • %.2f кг • %.0f см. Уловів: %d.%s" % [species.name, weight, length_cm, catch_count, level_message]
 
+func _update_fishing_line() -> void:
+	if not is_instance_valid(fishing_line) or not bobber.visible:
+		return
+	var immediate := fishing_line.mesh as ImmediateMesh
+	immediate.clear_surfaces()
+	immediate.surface_begin(Mesh.PRIMITIVE_LINES)
+	immediate.surface_add_vertex(Vector3(0.48, -0.48, -1.95))
+	immediate.surface_add_vertex(camera.to_local(bobber.global_position))
+	immediate.surface_end()
+
 func _set_move(direction: String, active: bool) -> void:
 	move_flags[direction] = active
 
 func _process(delta: float) -> void:
-	if camera == null:
-		return
 	_update_fishing(delta)
+
+func _physics_process(delta: float) -> void:
+	if camera == null or player == null:
+		return
 	var forward_axis := float(move_flags.forward) - float(move_flags.back)
 	var side_axis := float(move_flags.right) - float(move_flags.left)
-	var forward := -player.global_basis.z
-	var right := player.global_basis.x
+	var forward := -camera.global_basis.z
+	var right := camera.global_basis.x
 	var direction := forward * forward_axis + right * side_axis
 	direction.y = 0.0
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
-	player.velocity.x = direction.x * 4.2
-	player.velocity.z = direction.z * 4.2
+	var target_velocity := direction * 4.2
+	player.velocity.x = move_toward(player.velocity.x, target_velocity.x, 18.0 * delta)
+	player.velocity.z = move_toward(player.velocity.z, target_velocity.z, 18.0 * delta)
 	if not player.is_on_floor():
 		player.velocity.y -= 18.0 * delta
 	else:
 		player.velocity.y = -0.1
 	player.move_and_slide()
-	player.position.x = clampf(player.position.x, -20.0, 20.0)
+	player.position.x = clampf(player.position.x, -42.0, 42.0)
 	player.position.z = clampf(player.position.z, -82.0, 82.0)
 
 func _unhandled_input(event: InputEvent) -> void:
