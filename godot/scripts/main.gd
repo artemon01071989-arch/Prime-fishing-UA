@@ -35,6 +35,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_terrain()
 	_build_water()
+	_load_geographic_waterways()
 	_build_shore_details()
 	_build_player_camera()
 	_build_mobile_hud()
@@ -110,6 +111,14 @@ func _build_water() -> void:
 	material.shader = water_shader
 	water.material_override = material
 	add_child(water)
+
+func _load_geographic_waterways() -> void:
+	var waterways := Node3D.new()
+	waterways.name = "OSMWaterways"
+	var layer_script: Script = load("res://scripts/waterway_layer.gd")
+	if layer_script:
+		waterways.set_script(layer_script)
+		add_child(waterways)
 
 func _build_shore_details() -> void:
 	# Тимчасові природні орієнтири сцени; замінюються фотограмметрією/якісними моделями.
