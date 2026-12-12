@@ -1025,6 +1025,10 @@ func _choose_location(index: int) -> void:
 	var item: Dictionary = LOCATIONS[index]
 	if player_level < int(item.get("unlock_level", 1)):
 		return
+	var geometry_path := "res://data/horyn_start.geojson" if index == 0 else "res://data/location_%02d.geojson" % index
+	if not FileAccess.file_exists(geometry_path):
+		_set_status("%s є на карті, але її точна 3D-геометрія ще готується. Поки рибалимо на Горині." % str(item.get("name", "Водойма")))
+		return
 	current_location = index
 	_set_status("Локація: %s" % str(item.name))
 	_apply_location_environment()
