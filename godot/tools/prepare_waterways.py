@@ -86,12 +86,89 @@ def simplify_geometry(geometry: dict[str, Any], tolerance: float) -> dict[str, A
     return geometry
 
 
+def clip_segment(a: list[float], b: list[float], bbox: tuple[float, float, float, float]) -> tuple[list[float], list[float]] | None:
+    """Liang-Barsky clip: bbox is west,south,east,north in WGS84."""
+    west, south, east, north = bbox
+    x0, y0 = float(a[0]), float(a[1])
+    x1, y1 = float(b[0]), float(b[1])
+    dx, dy = x1 - x0, y1 - y0
+    p = (-dx, dx, -dy, dy)
+    q = (x0 - west, east - x0, y0 - south, north - y0)
+    low, high = 0.0, 1.0
+    for pi, qi in zip(p, q):
+        if pi == 0:
+            if qi < 0:
+                return None
+            continue
+        ratio = qi / pi
+        if pi < 0:
+            low = max(low, ratio)
+        else:
+            high = min(high, ratio)
+        if low > high:
+            return None
+    start = [x0 + low * dx, y0 + low * dy]
+    end = [x0 + high * dx, y0 + high * dy]
+    if len(a) > 2:
+        start.extend(a[2:])
+    if len(b) > 2:
+        end.extend(b[2:])
+    return start, end
+
+
+def clip_line(points: list[list[float]], bbox: tuple[float, float, float, float]) -> list[list[list[float]]]:
+    parts: list[list[list[float]]] = []
+    current: list[list[float]] = []
+    for a, b in zip(points, points[1:]):
+        clipped = clip_segment(a, b, bbox)
+        if clipped is None:
+            if len(current) >= 2:
+                parts.append(current)
+            current = []
+            continue
+        start, end = clipped
+        if not current or current[-1][:2] != start[:2]:
+            if len(current) >= 2:
+                parts.append(current)
+            current = [start]
+        current.append(end)
+    if len(current) >= 2:
+        parts.append(current)
+    return parts
+
+
+def clip_geometry(geometry: dict[str, Any], bbox: tuple[float, float, float, float]) -> dict[str, Any] | None:
+    kind, coords = geometry.get("type"), geometry.get("coordinates")
+    if kind == "LineString":
+        parts = clip_line(coords, bbox)
+        if not parts:
+            return None
+        return {"type": "LineString", "coordinates": parts[0]} if len(parts) == 1 else {"type": "MultiLineString", "coordinates": parts}
+    if kind == "MultiLineString":
+        parts = [part for line in coords for part in clip_line(line, bbox)]
+        if not parts:
+            return None
+        return {"type": "LineString", "coordinates": parts[0]} if len(parts) == 1 else {"type": "MultiLineString", "coordinates": parts}
+    return None
+
+
+def parse_bbox(value: str) -> tuple[float, float, float, float]:
+    try:
+        west, south, east, north = (float(part.strip()) for part in value.split(","))
+    except (ValueError, TypeError) as exc:
+        raise argparse.ArgumentTypeError("bbox must be west,south,east,north") from exc
+    if west >= east or south >= north:
+        raise argparse.ArgumentTypeError("bbox bounds are not ordered")
+    return west, south, east, north
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="GeoJSON created from the filtered OSM extract")
     parser.add_argument("output", type=Path, help="Output compact water GeoJSON")
     parser.add_argument("--tolerance", type=float, default=0.00015,
                         help="Douglas-Peucker tolerance in degrees; use 0 for no simplification")
+    parser.add_argument("--bbox", type=parse_bbox, help="Optional WGS84 crop: west,south,east,north")
     args = parser.parse_args()
 
     source = json.loads(args.input.read_text(encoding="utf-8"))
@@ -101,6 +178,10 @@ def main() -> None:
         geometry = feature.get("geometry")
         if not geometry or not is_water(properties):
             continue
+        if args.bbox:
+            geometry = clip_geometry(geometry, args.bbox)
+            if geometry is None:
+                continue
         kept.append({
             "type": "Feature",
             "id": feature.get("id") or properties.get("@id"),
@@ -116,14 +197,14 @@ def main() -> None:
 
     result = {
         "type": "FeatureCollection",
-        "name": "Ukraine water features",
+        "name": "OpenStreetMap water features",
         "attribution": "© OpenStreetMap contributors",
         "license": "Open Database License (ODbL)",
         "features": kept,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Saved {len(kept)} water features to {args.output}")
+    print(f"Saved {len(kept)} water features to {args.output}" + (f" inside {args.bbox}" if args.bbox else ""))
 
 
 if __name__ == "__main__":
