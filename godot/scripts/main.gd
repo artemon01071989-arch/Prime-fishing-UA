@@ -16,7 +16,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var hud: CanvasLayer
 var move_flags := {"forward": false, "back": false, "left": false, "right": false}
-var yaw := 0.0
+var yaw := PI / 2.0
 var pitch := -0.12
 var touch_look_id := -1
 var previous_touch := Vector2.ZERO
@@ -163,7 +163,7 @@ func _build_shore_details() -> void:
 func _build_player_camera() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
-	player.position = Vector3(0.0, _height_at(0.0, 16.0) + 0.15, 16.0)
+	player.position = Vector3(4.0, _height_at(4.0, 16.0) + 0.15, 16.0)
 	var capsule := CollisionShape3D.new()
 	var capsule_shape := CapsuleShape3D.new()
 	capsule_shape.radius = 0.34
@@ -283,7 +283,9 @@ func _on_fishing_action() -> void:
 		"idle":
 			fishing_state = "waiting"
 			fishing_countdown = randf_range(5.0, 11.0)
-			bobber.position = Vector3(camera.global_position.x + sin(yaw) * 7.0, WATER_LEVEL + 0.12, camera.global_position.z - cos(yaw) * 7.0 - 8.0)
+			var cast_direction := -camera.global_basis.z
+			var cast_target := camera.global_position + cast_direction * 7.0
+			bobber.position = Vector3(cast_target.x, WATER_LEVEL + 0.12, cast_target.z)
 			bobber.visible = true
 			fishing_line.visible = true
 			fishing_button.text = "ЧЕКАЄМО КЛЬОВУ"
