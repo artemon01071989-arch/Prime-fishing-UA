@@ -1,0 +1,30 @@
+name: Godot Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - godot-3d-prototype
+    paths:
+      - 'GodotProject/**'
+      - '.github/workflows/godot-android-apk.yml'
+
+jobs:
+  export-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          cd GodotProject
+          godot --headless --verbose --path . --export-debug "Android" ../build/Adventures-of-Grandpa-Petro.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Adventures-of-Grandpa-Petro-Android-APK
+          path: build/Adventures-of-Grandpa-Petro.apk
+          if-no-files-found: error
