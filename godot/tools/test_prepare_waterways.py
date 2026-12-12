@@ -21,7 +21,7 @@ class WaterwayClipTests(unittest.TestCase):
 
     def test_line_is_split_when_it_leaves_and_reenters_bbox(self):
         parts = clip_line(
-            [[25.0, 50.5], [26.5, 50.5], [28.0, 50.5], [26.5, 50.7], [25.0, 50.7]],
+            [[26.5, 50.5], [28.0, 52.0], [27.5, 51.7], [26.5, 50.7]],
             self.bbox,
         )
         self.assertEqual(len(parts), 2)
