@@ -149,7 +149,73 @@ def clip_geometry(geometry: dict[str, Any], bbox: tuple[float, float, float, flo
         if not parts:
             return None
         return {"type": "LineString", "coordinates": parts[0]} if len(parts) == 1 else {"type": "MultiLineString", "coordinates": parts}
+    if kind == "Polygon":
+        return clip_polygon(coords, bbox)
+    if kind == "MultiPolygon":
+        polygons = [clip_polygon(polygon, bbox) for polygon in coords]
+        polygons = [polygon["coordinates"] for polygon in polygons if polygon is not None]
+        if not polygons:
+            return None
+        return {"type": "MultiPolygon", "coordinates": polygons}
     return None
+
+
+
+def clip_ring(ring: list[list[float]], bbox: tuple[float, float, float, float]) -> list[list[float]]:
+    """Clip a closed GeoJSON ring to a WGS84 rectangle (Sutherland-Hodgman)."""
+    west, south, east, north = bbox
+    points = [list(point) for point in ring]
+    if len(points) > 1 and points[0][:2] == points[-1][:2]:
+        points.pop()
+    edges = [
+        (lambda p: p[0] >= west, lambda a, b: _vertical_intersection(a, b, west)),
+        (lambda p: p[0] <= east, lambda a, b: _vertical_intersection(a, b, east)),
+        (lambda p: p[1] >= south, lambda a, b: _horizontal_intersection(a, b, south)),
+        (lambda p: p[1] <= north, lambda a, b: _horizontal_intersection(a, b, north)),
+    ]
+    for inside, intersect in edges:
+        if not points:
+            break
+        output: list[list[float]] = []
+        previous = points[-1]
+        previous_inside = inside(previous)
+        for current in points:
+            current_inside = inside(current)
+            if current_inside:
+                if not previous_inside:
+                    output.append(intersect(previous, current))
+                output.append(current)
+            elif previous_inside:
+                output.append(intersect(previous, current))
+            previous, previous_inside = current, current_inside
+        points = output
+    if len(points) < 3:
+        return []
+    points.append(points[0])
+    return points
+
+
+def _vertical_intersection(a: list[float], b: list[float], x: float) -> list[float]:
+    dx = b[0] - a[0]
+    t = 0.0 if dx == 0 else (x - a[0]) / dx
+    return [x, a[1] + t * (b[1] - a[1])]
+
+
+def _horizontal_intersection(a: list[float], b: list[float], y: float) -> list[float]:
+    dy = b[1] - a[1]
+    t = 0.0 if dy == 0 else (y - a[1]) / dy
+    return [a[0] + t * (b[0] - a[0]), y]
+
+
+def clip_polygon(coordinates: list[list[list[float]]], bbox: tuple[float, float, float, float]) -> dict[str, Any] | None:
+    if not coordinates:
+        return None
+    outer = clip_ring(coordinates[0], bbox)
+    if not outer:
+        return None
+    # Clip holes too; holes entirely outside the crop are omitted.
+    holes = [ring for source_ring in coordinates[1:] if (ring := clip_ring(source_ring, bbox))]
+    return {"type": "Polygon", "coordinates": [outer, *holes]}
 
 
 def parse_bbox(value: str) -> tuple[float, float, float, float]:
