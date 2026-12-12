@@ -77,6 +77,7 @@ func _add_water_line(coordinates: Variant) -> void:
 		_add_triangle(tool, b_left, a_right, b_right)
 	if points.size() < 2:
 		return
+	var mesh := tool.generate_normals()
 	var mesh := tool.commit()
 	if mesh == null:
 		return
@@ -102,4 +103,4 @@ func _project_wgs84(lon: float, lat: float) -> Vector3:
 	var latitude_radians := deg_to_rad(map_center_lat)
 	var metres_x := (lon - map_center_lon) * 111320.0 * cos(latitude_radians)
 	var metres_z := -(lat - map_center_lat) * 110540.0
-	return Vector3(metres_x / metres_per_world_unit, 0.06, metres_z / metres_per_world_unit)
+	return Vector3(metres_x / metres_per_world_unit, 1.84, metres_z / metres_per_world_unit)
