@@ -148,6 +148,7 @@ func _build_world() -> void:
 	_add_terrain_bank(1)
 	_add_horizon_hills()
 	_add_water()
+	_load_geographic_waterways()
 	_add_reeds_and_trees()
 	_add_shore_details()
 	_add_rod()
@@ -155,6 +156,17 @@ func _build_world() -> void:
 	_add_weather_particles()
 	_apply_weather()
 	_apply_season()
+
+func _load_geographic_waterways() -> void:
+	var path := "res://data/horyn_start.geojson"
+	if not FileAccess.file_exists(path):
+		push_warning("Геометрію русла Горині ще не імпортовано. Зараз працює береговий прототип.")
+		return
+	var layer := Node3D.new()
+	layer.name = "Перевірена геометрія водойм OSM"
+	layer.set_script(load("res://scripts/waterway_layer.gd"))
+	layer.set("geojson_path", path)
+	add_child(layer)
 
 func _add_terrain_bank(far_bank: int) -> void:
 	# Dense triangulated terrain with a natural shoreline profile.
