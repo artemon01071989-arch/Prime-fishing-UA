@@ -51,3 +51,16 @@
 
 ## Геометрія водойм
 У проєкт додано GeoJSON-рендерер і скрипт підготовки локальних водних об'єктів OSM. Для першої сцени очікується файл `godot/data/horyn_start.geojson`. До його імпорту гра використовує процедурний береговий прототип; схематичні лінії на карті України не видаються за точну гідрографію.
+
+
+## Завантаження реальної геометрії водойм біля Горині
+
+Для невеликої локації не потрібно тягнути весь набір України. Скрипт бере річки, струмки, канали й полігональні водойми з OpenStreetMap через Overpass API. Приклад для ділянки біля Олександрії:
+
+```bash
+cd godot/tools
+python download_osm_waterways.py --bbox 26.30,50.65,26.65,50.85 --output ../data/horyn_oleksandriia_source.geojson
+python prepare_waterways.py ../data/horyn_oleksandriia_source.geojson ../data/horyn_start.geojson --bbox 26.30,50.65,26.65,50.85 --tolerance 0.00003
+```
+
+Після цього `waterway_layer.gd` підхоплює `res://data/horyn_start.geojson` під час запуску сцени. Для іншої ділянки змініть bbox і центр локальної проєкції. Overpass може тимчасово обмежувати запити; скрипт має резервний сервер. Дані OpenStreetMap поширюються за ODbL, обов'язкова атрибуція — © OpenStreetMap contributors.
