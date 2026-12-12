@@ -34,6 +34,7 @@ func load_waterways() -> void:
 			break
 		if not feature is Dictionary:
 			continue
+		var feature_line_count := loaded_line_count
 		var geometry: Variant = feature.get("geometry")
 		if not geometry is Dictionary:
 			continue
@@ -44,7 +45,12 @@ func load_waterways() -> void:
 		elif kind == "MultiLineString" and coords is Array:
 			for line in coords:
 				_add_water_line(line)
-		if loaded_line_count > 0:
+		elif kind == "Polygon":
+			_add_water_polygon(coords)
+		elif kind == "MultiPolygon" and coords is Array:
+			for polygon in coords:
+				_add_water_polygon(polygon)
+		if loaded_line_count > feature_line_count:
 			loaded_feature_count += 1
 	print("OSM waterways loaded: ", loaded_feature_count, " features / ", loaded_line_count, " lines")
 
@@ -90,6 +96,52 @@ func _add_water_line(coordinates: Variant) -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	river.material_override = material
 	add_child(river)
+	loaded_line_count += 1
+
+func _add_water_polygon(rings: Variant) -> void:
+	# Triangulate the outer ring. Inner rings (islands/holes) are retained in source
+	# GeoJSON but not cut out yet; this renderer is the first visual GIS pass.
+	if not rings is Array or rings.is_empty():
+		return
+	var outer: Variant = rings[0]
+	if not outer is Array or outer.size() < 4:
+		return
+	var points_2d := PackedVector2Array()
+	var points_3d: Array[Vector3] = []
+	for coordinate in outer:
+		if not coordinate is Array or coordinate.size() < 2:
+			continue
+		var point := _project_wgs84(float(coordinate[0]), float(coordinate[1]))
+		points_2d.append(Vector2(point.x, point.z))
+		points_3d.append(point)
+	if points_2d.size() > 2 and points_2d[0].is_equal_approx(points_2d[points_2d.size() - 1]):
+		points_2d.remove_at(points_2d.size() - 1)
+		points_3d.remove_at(points_3d.size() - 1)
+	if points_2d.size() < 3:
+		return
+	var indices := Geometry2D.triangulate_polygon(points_2d)
+	if indices.is_empty():
+		return
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in range(0, indices.size(), 3):
+		var a := points_3d[indices[index]]
+		var b := points_3d[indices[index + 1]]
+		var c := points_3d[indices[index + 2]]
+		_add_triangle(tool, a, b, c)
+	tool.generate_normals()
+	var mesh := tool.commit()
+	if mesh == null:
+		return
+	var water_body := MeshInstance3D.new()
+	water_body.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.035, 0.24, 0.32, 0.96)
+	material.roughness = 0.22
+	material.metallic = 0.08
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water_body.material_override = material
+	add_child(water_body)
 	loaded_line_count += 1
 
 func _add_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
