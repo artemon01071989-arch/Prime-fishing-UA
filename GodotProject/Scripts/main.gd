@@ -52,7 +52,7 @@ func _build_world() -> void:
 	# Broad grassy banks on both sides of the river.
 	_box(self, "Near riverbank", Vector3(0, -0.18, 5), Vector3(42, 0.35, 22), BANK_GREEN)
 	_box(self, "Far riverbank", Vector3(0, -0.18, -27), Vector3(42, 0.35, 22), Color(0.24, 0.36, 0.20))
-	_box(self, "River Horyn", Vector3(0, -0.08, -11), Vector3(42, 0.18, 11), WATER_BLUE)
+	_water_surface()
 	_box(self, "Far meadow", Vector3(0, -0.25, -42), Vector3(65, 0.3, 18), Color(0.25, 0.38, 0.20))
 
 	# Riverbank stones and reeds.
