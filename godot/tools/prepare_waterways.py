@@ -241,6 +241,10 @@ def main() -> None:
     kept = []
     for feature in source.get("features", []):
         properties = feature.get("properties") or {}
+        tags = properties.get("tags", {})
+        if not isinstance(tags, dict):
+            tags = {}
+        merged = {**tags, **properties}
         geometry = feature.get("geometry")
         if not geometry or not is_water(properties):
             continue
@@ -250,12 +254,13 @@ def main() -> None:
                 continue
         kept.append({
             "type": "Feature",
-            "id": feature.get("id") or properties.get("@id"),
+            "id": feature.get("id") or properties.get("@id") or tags.get("id"),
             "properties": {
-                "name": properties.get("name") or properties.get("name:uk") or properties.get("name:ru"),
-                "waterway": properties.get("waterway"),
-                "natural": properties.get("natural"),
-                "water": properties.get("water"),
+                "name": merged.get("name:uk") or merged.get("name") or merged.get("name:ru"),
+                "waterway": merged.get("waterway"),
+                "natural": merged.get("natural"),
+                "water": merged.get("water"),
+                "osm_id": properties.get("osm_id"),
                 "source": "© OpenStreetMap contributors",
             },
             "geometry": simplify_geometry(geometry, args.tolerance),
