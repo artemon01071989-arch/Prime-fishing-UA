@@ -65,6 +65,7 @@ var sky_material: ProceduralSkyMaterial
 var shoreline_materials: Array[StandardMaterial3D] = []
 var sun_light: DirectionalLight3D
 var water_material: ShaderMaterial
+var water_surface: MeshInstance3D
 var weather_index := 0
 var season_index := 0
 var world_clock := 0.0
@@ -171,6 +172,9 @@ func _load_geographic_waterways() -> void:
 	layer.set_script(load("res://scripts/waterway_layer.gd"))
 	layer.set("geojson_path", path)
 	add_child(layer)
+	if int(layer.get("loaded_feature_count")) > 0 and is_instance_valid(water_surface):
+		water_surface.visible = false
+		_set_status("Горинь: завантажено %d реальних водних геометрій OSM" % int(layer.get("loaded_feature_count")))
 
 func _add_terrain_bank(far_bank: int) -> void:
 	# Dense triangulated terrain with a natural shoreline profile.
@@ -250,7 +254,8 @@ func _add_horizon_hills() -> void:
 
 func _add_water() -> void:
 	var water := MeshInstance3D.new()
-	water.name = "Реалістична вода — базовий матеріал"
+	water_surface = water
+	water.name = "Процедурна вода — резерв до імпорту геоданих"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(100, 38)
 	water.mesh = plane
