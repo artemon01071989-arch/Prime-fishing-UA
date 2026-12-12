@@ -8,7 +8,12 @@ public class GameBootstrap : MonoBehaviour
     public static GameBootstrap Instance;
     Text status;
     Text fishCountText;
+    Text levelText;
+    Text locationText;
     int fishCount;
+    int experience;
+    int playerLevel = 1;
+    int locationIndex;
     bool waitingForBite;
     bool biteReady;
     float biteTimer;
@@ -138,11 +143,14 @@ public class GameBootstrap : MonoBehaviour
         var scaler=canvasObj.GetComponent<CanvasScaler>(); scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution=new Vector2(1080,1920);
         Panel(canvas.transform,new Vector2(0.5f,1),new Vector2(0.5f,1),new Vector2(0,0),new Vector2(980,170),new Color(0.02f,0.06f,0.07f,0.78f));
-        Label(canvas.transform,"ПРИГОДИ ДІДА ПЕТРА  •  ГОРИНЬ",30,new Vector2(0.5f,0.96f),new Vector2(900,65),Color.white);
-        status=Label(canvas.transform,"Закинь вудку у воду",25,new Vector2(0.5f,0.89f),new Vector2(900,60),new Color(1f,0.83f,0.35f));
-        fishCountText=Label(canvas.transform,"РИБА: 0",24,new Vector2(0.87f,0.82f),new Vector2(230,55),Color.white);
+        Label(canvas.transform,"ПРИГОДИ ДІДА ПЕТРА",30,new Vector2(0.5f,0.96f),new Vector2(900,65),Color.white);
+        locationText=Label(canvas.transform,"ЛОКАЦІЯ: ГОРИНЬ",22,new Vector2(0.22f,0.88f),new Vector2(390,48),Color.white);
+        levelText=Label(canvas.transform,"РІВЕНЬ 1  •  ДОСВІД 0",22,new Vector2(0.77f,0.88f),new Vector2(390,48),new Color(1f,0.83f,0.35f));
+        status=Label(canvas.transform,"Закинь вудку у воду",25,new Vector2(0.5f,0.81f),new Vector2(900,60),new Color(1f,0.83f,0.35f));
+        fishCountText=Label(canvas.transform,"РИБА: 0",24,new Vector2(0.87f,0.74f),new Vector2(230,55),Color.white);
         ButtonUI(canvas.transform,"ЗАКИНУТИ",new Vector2(0.82f,0.17f),new Vector2(280,105),()=>castRequested=true);
         ButtonUI(canvas.transform,"ПІДСІКАННЯ",new Vector2(0.82f,0.29f),new Vector2(280,105),()=>hookRequested=true);
+        ButtonUI(canvas.transform,"ЗМІНИТИ ЛОКАЦІЮ",new Vector2(0.18f,0.17f),new Vector2(300,92),NextLocation);
         Label(canvas.transform,"ЛІВИЙ ПАЛЕЦЬ — РУХ  •  ПРАВИЙ — ОГЛЯД",19,new Vector2(0.5f,0.035f),new Vector2(900,45),Color.white);
     }
 
@@ -207,9 +215,38 @@ public class GameBootstrap : MonoBehaviour
         int kind = Random.Range(0, species.Length);
         float weight = Random.Range(minWeight[kind], maxWeight[kind]);
         CreateCaughtFish(kind);
+        AddExperience(10 + Mathf.RoundToInt(weight * 2f));
         SetStatus("УЛОВ: " + species[kind] + " • " + weight.ToString("0.00") + " кг");
     }
 
+
+
+    void AddExperience(int amount)
+    {
+        experience += amount;
+        int newLevel = experience < 30 ? 1 : experience < 70 ? 2 : experience < 120 ? 3 : 4;
+        if (newLevel > playerLevel)
+        {
+            playerLevel = newLevel;
+            SetStatus("НОВИЙ РІВЕНЬ! Тепер доступні нові водойми.");
+        }
+        if (levelText) levelText.text = "РІВЕНЬ " + playerLevel + "  •  ДОСВІД " + experience;
+    }
+
+    void NextLocation()
+    {
+        string[] names = { "ГОРИНЬ", "ДНІПРО", "СВІТЯЗЬ", "НОБЕЛЬ" };
+        int[] requiredLevels = { 1, 2, 3, 4 };
+        int next = (locationIndex + 1) % names.Length;
+        if (playerLevel < requiredLevels[next])
+        {
+            SetStatus("ЛОКАЦІЯ " + names[next] + " ВІДКРИЄТЬСЯ НА " + requiredLevels[next] + " РІВНІ.");
+            return;
+        }
+        locationIndex = next;
+        if (locationText) locationText.text = "ЛОКАЦІЯ: " + names[locationIndex];
+        SetStatus("Обрано водойму: " + names[locationIndex] + ". Деморежим локацій.");
+    }
 
     void CreateCaughtFish(int kind)
     {
