@@ -5,6 +5,12 @@ extends Node3D
 const TERRAIN_SIZE := 180.0
 const TERRAIN_CELLS := 48
 const WATER_LEVEL := 1.8
+const FISH_SPECIES := [
+	{"name": "Щука", "min_kg": 0.7, "max_kg": 7.5, "min_cm": 35, "max_cm": 95, "color": Color(0.43, 0.49, 0.31)},
+	{"name": "Окунь", "min_kg": 0.1, "max_kg": 1.8, "min_cm": 12, "max_cm": 42, "color": Color(0.62, 0.55, 0.34)},
+	{"name": "Плітка", "min_kg": 0.08, "max_kg": 0.9, "min_cm": 12, "max_cm": 32, "color": Color(0.62, 0.62, 0.48)},
+	{"name": "Лящ", "min_kg": 0.3, "max_kg": 4.5, "min_cm": 25, "max_cm": 65, "color": Color(0.55, 0.53, 0.42)}
+]
 
 var camera: Camera3D
 var hud: CanvasLayer
@@ -22,6 +28,8 @@ var bobber: MeshInstance3D
 var rod: MeshInstance3D
 var caught_fish: MeshInstance3D
 var catch_count := 0
+var experience := 0
+var player_level := 1
 
 func _ready() -> void:
 	_build_environment()
@@ -272,10 +280,24 @@ func _update_fishing(delta: float) -> void:
 		if fish_fight <= 0.0:
 			fishing_state = "caught"
 			catch_count += 1
+			var species: Dictionary = FISH_SPECIES[randi_range(0, FISH_SPECIES.size() - 1)]
+			var weight := randf_range(float(species.min_kg), float(species.max_kg))
+			var length_cm := randf_range(float(species.min_cm), float(species.max_cm))
+			experience += int(weight * 12.0) + 5
+			var new_level := int(experience / 100.0) + 1
+			var level_message := ""
+			if new_level > player_level:
+				player_level = new_level
+				level_message = " Новий рівень: %d!" % player_level
+			var fish_material := StandardMaterial3D.new()
+			fish_material.albedo_color = species.color
+			fish_material.metallic = 0.18
+			caught_fish.material_override = fish_material
+			caught_fish.scale = Vector3(0.65 + length_cm / 110.0, 0.55 + length_cm / 150.0, 0.8 + length_cm / 45.0)
 			bobber.visible = false
 			caught_fish.position = camera.global_position + camera.global_basis * Vector3(0.0, -0.62, -1.4)
 			fishing_button.text = "НОВИЙ ЗАКИД"
-			fishing_status.text = "Улов №%d! Риба на березі. Натисни для нового закиду." % catch_count
+			fishing_status.text = "%s • %.2f кг • %.0f см. Уловів: %d.%s" % [species.name, weight, length_cm, catch_count, level_message]
 
 func _set_move(direction: String, active: bool) -> void:
 	move_flags[direction] = active
