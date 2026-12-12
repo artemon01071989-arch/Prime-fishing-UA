@@ -12,9 +12,15 @@
       "region_uk": "Рівненська область",
       "is_start_location": true,
       "unlock_level": 1,
-      "coordinates": null,
-      "geometry_asset": null,
-      "status": "awaiting_verified_gis_import"
+      "coordinates": {
+        "lat": 50.7430286,
+        "lon": 26.4806956,
+        "crs": "EPSG:4326",
+        "role": "verified_river_reference_point"
+      },
+      "geometry_asset": "res://data/horyn_start.geojson",
+      "status": "reference_point_verified_geometry_import_pending",
+      "coordinate_source": "Mapy.com / OSM river feature GPS reference"
     },
     {
       "id": "dnipro",
