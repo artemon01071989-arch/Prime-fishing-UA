@@ -2,7 +2,7 @@ name: Godot 3D project check
 
 on:
   push:
-    branches: [godot-3d-foundation]
+    branches: [godot-3d-foundation, feature/did-petro-game]
     paths:
       - "godot/**"
       - ".github/workflows/godot-check.yml"
