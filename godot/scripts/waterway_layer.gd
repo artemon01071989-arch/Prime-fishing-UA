@@ -3,9 +3,9 @@ extends Node3D
 ## GeoJSON координати — WGS84 (довгота, широта); жодних координат не генерує.
 
 @export_file("*.geojson", "*.json") var geojson_path := "res://data/ukraine-water-overview.geojson"
-@export var map_center_lat := 50.62
-@export var map_center_lon := 26.25
-@export var metres_per_world_unit := 1.0
+@export var map_center_lat := 50.7430286
+@export var map_center_lon := 26.4806956
+@export var metres_per_world_unit := 20.0
 @export var river_width := 1.8
 @export var maximum_features := 6000
 
