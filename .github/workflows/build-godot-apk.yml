@@ -78,6 +78,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DID-PETRO-Android-APK
-          path: godot/build/PRIME_FISHING_UA-debug.apk
+          path: godot/build/PRYGODY_DIDA_PETRA-debug.apk
           if-no-files-found: error
           retention-days: 30
