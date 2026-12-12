@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
 import { createFightState, reelFish, updateFight } from './fishing-simulation.js';
+import { createPike, animatePike } from './fish-models.js';
 
 const host = document.querySelector('#game');
 const hint = document.querySelector('#hint');
@@ -146,6 +147,17 @@ const lineGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3
 const line = new THREE.Line(lineGeometry,new THREE.LineBasicMaterial({color:0xf4edcf}));
 scene.add(line); line.visible = false;
 
+// Перший видимий підводний трофей — процедурна 3D-щука.
+const pike = createPike();
+scene.add(pike); pike.visible = false;
+const ripple = new THREE.Mesh(
+  new THREE.RingGeometry(0.35, 0.48, 32),
+  new THREE.MeshBasicMaterial({ color: 0xb8d7d0, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+);
+ripple.rotation.x = -Math.PI / 2;
+ripple.position.y = 0.095;
+scene.add(ripple); ripple.visible = false;
+
 let yaw = 0, pitch = -0.04;
 let moveX = 0, moveY = 0, phase = 'idle', biteAt = 0;
 let fightState = null;
@@ -180,7 +192,7 @@ stick.addEventListener('pointerup',releaseStick);stick.addEventListener('pointer
 
 function setHint(text){hint.textContent=text;}
 function finishFight(message){
-  setPhase('idle'); bobber.visible=false; line.visible=false; fightState=null;
+  setPhase('idle'); bobber.visible=false; line.visible=false; pike.visible=false; ripple.visible=false; fightState=null;
   setHint(message);
 }
 function setPhase(next){
@@ -200,6 +212,7 @@ castButton.addEventListener('click',()=>{
 reelButton.addEventListener('click',()=>{
   if(phase==='bite'){
     fightState = createFightState();
+    pike.visible = true; ripple.visible = true;
     setPhase('fight');
     setHint('Є риба! Натискай «ПІДМОТУВАТИ», але стеж за натягом: під час ривків дай рибі трохи волосіні.');
   } else if(phase==='fight'){
@@ -241,6 +254,15 @@ function animate(){
     if(phase==='fight' && fightState){
       bobber.position.z = -2.2 - fightState.distance * 0.78;
       bobber.position.x = bobberTarget.x + Math.sin(time*1.4)*0.22;
+      const surging = fightState.surgeDuration > 0;
+      pike.position.set(bobber.position.x, surging ? 0.28 + Math.sin(time*8)*0.08 : -0.06 + Math.sin(time*3.5)*0.035, bobber.position.z + 0.35);
+      pike.rotation.y = Math.PI + Math.sin(time*2.1)*0.12;
+      animatePike(pike,time,surging?1:0);
+      ripple.position.x = bobber.position.x;
+      ripple.position.z = bobber.position.z + 0.35;
+      const pulse = 1 + (Math.sin(time*3.8)+1)*0.18;
+      ripple.scale.set(pulse,pulse,pulse);
+      ripple.material.opacity = surging ? 0.72 : 0.38;
     }
     const end=bobber.position.clone(); end.y+=0.18;
     const mid=tip.clone().lerp(end,0.5);
