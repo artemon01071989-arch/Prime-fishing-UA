@@ -32,8 +32,11 @@ var fishing_line: MeshInstance3D
 var catch_count := 0
 var experience := 0
 var player_level := 1
+var progression_label: Label
+var location_menu: PopupMenu
 
 func _ready() -> void:
+	_load_progress()
 	_build_environment()
 	_build_terrain()
 	_build_water()
@@ -198,6 +201,29 @@ func _build_mobile_hud() -> void:
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.add_theme_color_override("font_color", Color(0.93, 0.95, 0.91))
 	hud.add_child(hint)
+	progression_label = Label.new()
+	progression_label.position = Vector2(-250, 18)
+	progression_label.anchor_left = 1.0
+	progression_label.anchor_right = 1.0
+	progression_label.add_theme_font_size_override("font_size", 18)
+	progression_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.42))
+	hud.add_child(progression_label)
+	location_menu = PopupMenu.new()
+	location_menu.add_item("Горинь — доступна", 0)
+	location_menu.add_item("Дніпро — рівень 3 · геодані готуються", 1)
+	location_menu.add_item("Десна — рівень 4 · геодані готуються", 2)
+	location_menu.add_item("Дністер — рівень 5 · геодані готуються", 3)
+	location_menu.add_item("Світязь — рівень 6 · геодані готуються", 4)
+	location_menu.id_pressed.connect(_on_location_selected)
+	hud.add_child(location_menu)
+	var location_button := Button.new()
+	location_button.text = "ЛОКАЦІЇ"
+	location_button.position = Vector2(-150, 58)
+	location_button.anchor_left = 1.0
+	location_button.anchor_right = 1.0
+	location_button.pressed.connect(func(): location_menu.position = Vector2i(120, 100); location_menu.popup())
+	hud.add_child(location_button)
+	_update_progression_label()
 	fishing_status = Label.new()
 	fishing_status.text = "Вудка готова. Обери місце та закидай!"
 	fishing_status.position = Vector2(22, 82)
@@ -345,6 +371,38 @@ func _update_fishing(delta: float) -> void:
 			caught_fish.position = camera.global_position + camera.global_basis * Vector3(0.0, -0.62, -1.4)
 			fishing_button.text = "НОВИЙ ЗАКИД"
 			fishing_status.text = "%s • %.2f кг • %.0f см. Уловів: %d.%s" % [species.name, weight, length_cm, catch_count, level_message]
+			_save_progress()
+			_update_progression_label()
+
+func _load_progress() -> void:
+	var save := ConfigFile.new()
+	if save.load("user://did_petro_save.cfg") == OK:
+		experience = int(save.get_value("player", "experience", 0))
+		catch_count = int(save.get_value("player", "catch_count", 0))
+		player_level = maxi(1, int(save.get_value("player", "level", 1)))
+
+func _save_progress() -> void:
+	var save := ConfigFile.new()
+	save.set_value("player", "experience", experience)
+	save.set_value("player", "catch_count", catch_count)
+	save.set_value("player", "level", player_level)
+	save.save("user://did_petro_save.cfg")
+
+func _update_progression_label() -> void:
+	if progression_label:
+		progression_label.text = "РІВЕНЬ %d  •  XP %d  •  УЛОВІВ %d" % [player_level, experience, catch_count]
+
+func _on_location_selected(id: int) -> void:
+	if id == 0:
+		fishing_status.text = "Ти вже на Горині. Інші водойми відкриються після імпорту їхніх геоданих."
+	else:
+		var required_levels := [3, 4, 5, 6]
+		var names := ["Дніпро", "Десна", "Дністер", "Світязь"]
+		var index := id - 1
+		if player_level < required_levels[index]:
+			fishing_status.text = "%s відкриється на %d рівні." % [names[index], required_levels[index]]
+		else:
+			fishing_status.text = "%s ще готується: реальну геометрію водойми не імпортовано." % names[index]
 
 func _update_fishing_line() -> void:
 	if not is_instance_valid(fishing_line) or not bobber.visible:
