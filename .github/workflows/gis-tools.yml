@@ -20,4 +20,4 @@ jobs:
           python-version: "3.12"
       - name: Run waterway clipping tests
         working-directory: godot/tools
-        run: python -m unittest -v test_prepare_waterways.py
+        run: python -m unittest discover -v -p 'test_*.py'
