@@ -28,6 +28,8 @@ jobs:
           java-version: '17'
       - name: Install dependencies
         run: npm install
+      - name: Test fishing simulation and 3D fish model
+        run: npm test
       - name: Build local 3D web assets
         run: npm run build:web
       - name: Add Android platform
