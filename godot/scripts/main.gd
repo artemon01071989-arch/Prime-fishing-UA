@@ -793,7 +793,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed and event.index == touch_look_id:
 			touch_look_id = -1
 	elif event is InputEventScreenDrag and event.index == touch_look_id:
-		var drag := event.position - previous_touch
+		var drag: Vector2 = event.position - previous_touch
 		previous_touch = event.position
 		camera.rotation.y -= drag.x * look_sensitivity
 		camera.rotation.x = clampf(camera.rotation.x - drag.y * look_sensitivity, -1.0, 0.45)
