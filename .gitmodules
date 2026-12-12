@@ -1,0 +1,3 @@
+[submodule "game/tideline"]
+	path = game/tideline
+	url = https://github.com/bridge-mind/tideline.git
