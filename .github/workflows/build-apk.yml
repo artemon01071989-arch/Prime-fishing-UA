@@ -2,7 +2,7 @@ name: Build PRIME FISHING UA APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/tideline-ua-foundation]
     paths:
       - 'index.html'
       - 'www/**'
