@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "coordinate_system": "EPSG:4326",
+  "source": "OpenStreetMap contributors",
+  "license": "ODbL-1.0",
+  "attribution": "© OpenStreetMap contributors",
+  "locations": [
+    {
+      "id": "horyn_start",
+      "name_uk": "Річка Горинь",
+      "water_type": "river",
+      "region_uk": "Рівненська область",
+      "is_start_location": true,
+      "unlock_level": 1,
+      "coordinates": null,
+      "geometry_asset": null,
+      "status": "awaiting_verified_gis_import"
+    },
+    {
+      "id": "dnipro",
+      "name_uk": "Дніпро",
+      "water_type": "river",
+      "is_start_location": false,
+      "unlock_level": 3,
+      "coordinates": null,
+      "geometry_asset": null,
+      "status": "awaiting_verified_gis_import"
+    },
+    {
+      "id": "desna",
+      "name_uk": "Десна",
+      "water_type": "river",
+      "is_start_location": false,
+      "unlock_level": 4,
+      "coordinates": null,
+      "geometry_asset": null,
+      "status": "awaiting_verified_gis_import"
+    },
+    {
+      "id": "dnister",
+      "name_uk": "Дністер",
+      "water_type": "river",
+      "is_start_location": false,
+      "unlock_level": 5,
+      "coordinates": null,
+      "geometry_asset": null,
+      "status": "awaiting_verified_gis_import"
+    },
+    {
+      "id": "svityaz",
+      "name_uk": "Світязь",
+      "water_type": "lake",
+      "is_start_location": false,
+      "unlock_level": 6,
+      "coordinates": null,
+      "geometry_asset": null,
+      "status": "awaiting_verified_gis_import"
+    }
+  ]
+}
