@@ -13,6 +13,15 @@ var yaw := 0.0
 var pitch := -0.12
 var touch_look_id := -1
 var previous_touch := Vector2.ZERO
+var fishing_state := "idle"
+var fishing_countdown := 0.0
+var fish_fight := 0.0
+var fishing_button: Button
+var fishing_status: Label
+var bobber: MeshInstance3D
+var rod: MeshInstance3D
+var caught_fish: MeshInstance3D
+var catch_count := 0
 
 func _ready() -> void:
 	_build_environment()
@@ -21,6 +30,7 @@ func _ready() -> void:
 	_build_shore_details()
 	_build_player_camera()
 	_build_mobile_hud()
+	_build_fishing_equipment()
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -149,7 +159,24 @@ func _build_mobile_hud() -> void:
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.add_theme_color_override("font_color", Color(0.93, 0.95, 0.91))
 	hud.add_child(hint)
+	fishing_status = Label.new()
+	fishing_status.text = "Вудка готова. Обери місце та закидай!"
+	fishing_status.position = Vector2(22, 82)
+	fishing_status.add_theme_font_size_override("font_size", 18)
+	fishing_status.add_theme_color_override("font_color", Color(1.0, 0.94, 0.72))
+	hud.add_child(fishing_status)
 	var controls := [{"key": "forward", "caption": "▲", "pos": Vector2(92, -178)}, {"key": "back", "caption": "▼", "pos": Vector2(92, -72)}, {"key": "left", "caption": "◀", "pos": Vector2(38, -125)}, {"key": "right", "caption": "▶", "pos": Vector2(146, -125)}]
+	fishing_button = Button.new()
+	fishing_button.text = "ЗАКИНУТИ"
+	fishing_button.custom_minimum_size = Vector2(164, 64)
+	fishing_button.anchor_left = 1.0
+	fishing_button.anchor_right = 1.0
+	fishing_button.anchor_top = 1.0
+	fishing_button.anchor_bottom = 1.0
+	fishing_button.position = Vector2(-190, -96)
+	fishing_button.add_theme_font_size_override("font_size", 19)
+	fishing_button.pressed.connect(_on_fishing_action)
+	hud.add_child(fishing_button)
 	for item in controls:
 		var button := Button.new()
 		button.text = item.caption
@@ -162,12 +189,101 @@ func _build_mobile_hud() -> void:
 		button.button_up.connect(_set_move.bind(item.key, false))
 		hud.add_child(button)
 
+func _build_fishing_equipment() -> void:
+	rod = MeshInstance3D.new()
+	var rod_mesh := CylinderMesh.new()
+	rod_mesh.top_radius = 0.012
+	rod_mesh.bottom_radius = 0.035
+	rod_mesh.height = 2.25
+	rod.mesh = rod_mesh
+	rod.position = Vector3(0.48, -0.48, -0.88)
+	rod.rotation_degrees = Vector3(24.0, 0.0, -18.0)
+	var rod_material := StandardMaterial3D.new()
+	rod_material.albedo_color = Color(0.16, 0.11, 0.065)
+	rod_material.metallic = 0.25
+	rod_material.roughness = 0.38
+	rod.material_override = rod_material
+	camera.add_child(rod)
+
+	bobber = MeshInstance3D.new()
+	var bobber_mesh := SphereMesh.new()
+	bobber_mesh.radius = 0.12
+	bobber_mesh.height = 0.24
+	bobber.mesh = bobber_mesh
+	var bobber_material := StandardMaterial3D.new()
+	bobber_material.albedo_color = Color(0.92, 0.18, 0.08)
+	bobber_material.roughness = 0.28
+	bobber.material_override = bobber_material
+	bobber.visible = false
+	add_child(bobber)
+
+	caught_fish = MeshInstance3D.new()
+	var fish_mesh := SphereMesh.new()
+	fish_mesh.radius = 0.24
+	fish_mesh.height = 0.42
+	caught_fish.mesh = fish_mesh
+	caught_fish.scale = Vector3(1.0, 0.7, 2.0)
+	var fish_material := StandardMaterial3D.new()
+	fish_material.albedo_color = Color(0.48, 0.52, 0.36)
+	fish_material.metallic = 0.22
+	caught_fish.material_override = fish_material
+	caught_fish.position = Vector3(0.0, -100.0, 0.0)
+	add_child(caught_fish)
+
+func _on_fishing_action() -> void:
+	match fishing_state:
+		"idle":
+			fishing_state = "waiting"
+			fishing_countdown = randf_range(5.0, 11.0)
+			bobber.position = Vector3(camera.global_position.x + sin(yaw) * 7.0, WATER_LEVEL + 0.12, camera.global_position.z - cos(yaw) * 7.0 - 8.0)
+			bobber.visible = true
+			fishing_button.text = "ЧЕКАЄМО КЛЬОВУ"
+			fishing_status.text = "Поплавок на воді. Стеж за рухом!"
+		"waiting":
+			fishing_status.text = "Ще немає кльову — зачекай."
+		"bite":
+			fishing_state = "fight"
+			fish_fight = 3.5
+			fishing_button.text = "ВИВАЖУВАТИ"
+			fishing_status.text = "Є! Тримай натяг волосіні та виважуй рибу!"
+		"fight":
+			fish_fight = maxf(0.0, fish_fight - 0.8)
+			fishing_status.text = "Виважування... не послаблюй волосінь!"
+		"caught":
+			fishing_state = "idle"
+			bobber.visible = false
+			caught_fish.position.y = -100.0
+			fishing_button.text = "ЗАКИНУТИ"
+			fishing_status.text = "Можна закидати знову. Уловів: %d" % catch_count
+
+func _update_fishing(delta: float) -> void:
+	if fishing_state == "waiting":
+		fishing_countdown -= delta
+		bobber.position.y = WATER_LEVEL + 0.12 + sin(Time.get_ticks_msec() * 0.003) * 0.035
+		if fishing_countdown <= 0.0:
+			fishing_state = "bite"
+			fishing_button.text = "ПІДСІКАННЯ!"
+			fishing_status.text = "КЛЬОВ! Швидко підсікай!"
+	elif fishing_state == "bite":
+		bobber.position.y = WATER_LEVEL - 0.18 + sin(Time.get_ticks_msec() * 0.025) * 0.11
+	elif fishing_state == "fight":
+		fish_fight -= delta
+		bobber.position.x += sin(Time.get_ticks_msec() * 0.006) * delta * 0.8
+		if fish_fight <= 0.0:
+			fishing_state = "caught"
+			catch_count += 1
+			bobber.visible = false
+			caught_fish.position = camera.global_position + camera.global_basis * Vector3(0.0, -0.62, -1.4)
+			fishing_button.text = "НОВИЙ ЗАКИД"
+			fishing_status.text = "Улов №%d! Риба на березі. Натисни для нового закиду." % catch_count
+
 func _set_move(direction: String, active: bool) -> void:
 	move_flags[direction] = active
 
 func _process(delta: float) -> void:
 	if camera == null:
 		return
+	_update_fishing(delta)
 	var forward_axis := float(move_flags.forward) - float(move_flags.back)
 	var side_axis := float(move_flags.right) - float(move_flags.left)
 	var direction := Vector3.ZERO
