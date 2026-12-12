@@ -26,8 +26,8 @@ jobs:
       - name: Download real OSM water features around Horyn
         working-directory: godot/tools
         run: |
-          python download_osm_waterways.py --bbox 26.30,50.65,26.65,50.85 --output ../data/horyn_oleksandriia_source.geojson
-          python prepare_waterways.py ../data/horyn_oleksandriia_source.geojson ../data/horyn_start.geojson --bbox 26.30,50.65,26.65,50.85 --tolerance 0.00003
+          python download_osm_waterways.py --bbox 26.46,50.73,26.50,50.76 --output ../data/horyn_oleksandriia_source.geojson
+          python prepare_waterways.py ../data/horyn_oleksandriia_source.geojson ../data/horyn_start.geojson --bbox 26.46,50.73,26.50,50.76 --tolerance 0.00003
       - name: Commit prepared offline geometry
         run: |
           git config user.name "github-actions[bot]"
