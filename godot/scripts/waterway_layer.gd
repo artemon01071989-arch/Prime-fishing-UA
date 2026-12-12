@@ -5,8 +5,8 @@ extends Node3D
 @export_file("*.geojson", "*.json") var geojson_path := "res://data/ukraine-water-overview.geojson"
 @export var map_center_lat := 50.7430286
 @export var map_center_lon := 26.4806956
-@export var metres_per_world_unit := 40.0
-@export var river_width := 1.0
+@export var metres_per_world_unit := 70.0
+@export var river_width := 0.7
 @export var maximum_features := 6000
 
 var loaded_feature_count := 0
