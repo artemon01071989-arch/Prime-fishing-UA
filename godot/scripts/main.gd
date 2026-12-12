@@ -118,6 +118,7 @@ func _load_geographic_waterways() -> void:
 	var layer_script: Script = load("res://scripts/waterway_layer.gd")
 	if layer_script:
 		waterways.set_script(layer_script)
+		waterways.set("geojson_path", "res://data/horyn_start.geojson")
 		add_child(waterways)
 
 func _build_shore_details() -> void:
