@@ -7,6 +7,7 @@ var player_level := 1
 var selected_index := -1
 var map_rect := Rect2()
 var boundary_polygons: Array = []
+var horyn_lines: Array = []
 
 const GOLD := Color("#e9b949")
 const LAND := Color("#1b3933")
@@ -15,6 +16,7 @@ const GRID := Color(0.55, 0.72, 0.67, 0.16)
 
 func _ready() -> void:
 	_load_boundary()
+	_load_horyn_geometry()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	queue_redraw()
 
@@ -35,6 +37,30 @@ func _load_boundary() -> void:
 		elif geometry.get("type", "") == "Polygon":
 			for ring in coordinates:
 				boundary_polygons.append(ring)
+
+func _load_horyn_geometry() -> void:
+	var path := "res://data/horyn_start.geojson"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary:
+		return
+	for feature in parsed.get("features", []):
+		var properties: Dictionary = feature.get("properties", {})
+		if str(properties.get("name", "")) != "Горинь":
+			continue
+		var geometry: Dictionary = feature.get("geometry", {})
+		var kind := str(geometry.get("type", ""))
+		var coords = geometry.get("coordinates", [])
+		if kind == "LineString":
+			horyn_lines.append(coords)
+		elif kind == "MultiLineString":
+			for line in coords:
+				horyn_lines.append(line)
+
+func _geo_position(lon: float, lat: float) -> Vector2:
+	var normalized := Vector2(inverse_lerp(22.0, 41.0, lon), 1.0 - inverse_lerp(44.0, 53.0, lat))
+	return map_rect.position + normalized * map_rect.size
 
 func _draw() -> void:
 	var size := get_size()
@@ -65,12 +91,12 @@ func _draw() -> void:
 		map_rect.position + Vector2(0.68,0.83) * map_rect.size
 	])
 	draw_polyline(river, Color("#397d9a"), 4.0, true)
-	var horyn := PackedVector2Array([
-		map_rect.position + Vector2(0.37,0.21) * map_rect.size,
-		map_rect.position + Vector2(0.40,0.34) * map_rect.size,
-		map_rect.position + Vector2(0.45,0.48) * map_rect.size
-	])
-	draw_polyline(horyn, Color("#397d9a"), 2.5, true)
+	for line in horyn_lines:
+		var horyn := PackedVector2Array()
+		for coordinate in line:
+			horyn.append(_geo_position(float(coordinate[0]), float(coordinate[1])))
+		if horyn.size() >= 2:
+			draw_polyline(horyn, Color("#58b7d2"), 2.8, true)
 	draw_string(ThemeDB.fallback_font, map_rect.position + Vector2(0.43,0.51) * map_rect.size, "ДНІПРО", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#9ac5d5"))
 	draw_string(ThemeDB.fallback_font, map_rect.position + Vector2(0.21,0.36) * map_rect.size, "ЗАХІД", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#b7c5a8"))
 	for i in range(locations.size()):
@@ -83,14 +109,12 @@ func _draw() -> void:
 		draw_circle(pos, 7.0, color)
 		draw_arc(pos, 8.5, 0.0, TAU, 24, Color("#061017"), 1.5)
 		draw_string(ThemeDB.fallback_font, pos + Vector2(11, 4), str(loc.get("short", loc.get("name", "Вода"))), HORIZONTAL_ALIGNMENT_LEFT, 170, 10, Color.WHITE)
-	draw_string(ThemeDB.fallback_font, Vector2(18, size.y - 14), "КОНТУР: Natural Earth • річки схематичні • точки приблизні", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 10, Color("#b7c5c9"))
+	draw_string(ThemeDB.fallback_font, Vector2(18, size.y - 14), "Контур: Natural Earth • Горинь: OSM • інші річки схематичні", HORIZONTAL_ALIGNMENT_LEFT, size.x - 30, 10, Color("#b7c5c9"))
 
 func _location_position(loc: Dictionary) -> Vector2:
 	var lat := float(loc.get("lat", 49.0))
 	var lon := float(loc.get("lon", 32.0))
-	var x := inverse_lerp(22.0, 41.0, lon)
-	var y := 1.0 - inverse_lerp(44.0, 53.0, lat)
-	return map_rect.position + Vector2(x, y) * map_rect.size
+	return _geo_position(lon, lat)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
